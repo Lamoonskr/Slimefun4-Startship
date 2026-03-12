@@ -1,5 +1,6 @@
 package io.github.thebusybiscuit.slimefun4.implementation.tasks;
 
+import com.Zrips.CMI.CMI;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.ASlimefunDataContainer;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunUniversalData;
@@ -11,8 +12,11 @@ import io.github.thebusybiscuit.slimefun4.api.ErrorReport;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.core.ticker.TickLocation;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
+import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -25,6 +29,7 @@ import javax.annotation.ParametersAreNonnullByDefault;
 import lombok.Setter;
 import me.mrCookieSlime.Slimefun.Objects.handlers.BlockTicker;
 import org.apache.commons.lang.Validate;
+import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.scheduler.BukkitScheduler;
@@ -52,7 +57,21 @@ public class TickerTask implements Runnable {
      */
     private final Map<BlockPosition, Integer> bugs = new ConcurrentHashMap<>();
 
-    private int tickRate;
+    private final Set<BlockTicker> tickersToReset = ConcurrentHashMap.newKeySet();
+    private Iterator<Map.Entry<ChunkPosition, Set<TickLocation>>> chunksIterator;
+    private final LinkedList<Map.Entry<ChunkPosition, Set<TickLocation>>> bigChunksQueue = new LinkedList<>();
+
+    private ChunkPosition lastBigChunk = null;
+    private int lastBigChunkProcessed = -1;
+
+    private int configuredTickRate;
+    private int currentTickRate = 2;
+    private int tickCounter = 0;
+
+    private long lastMillis = System.currentTimeMillis();
+    private long millisPerTick = 1000;
+    private long thisTickStamp = 0;
+
     private boolean halted = false;
     private boolean running = false;
 
@@ -66,10 +85,11 @@ public class TickerTask implements Runnable {
      *            The instance of our {@link Slimefun}
      */
     public void start(@Nonnull Slimefun plugin) {
-        this.tickRate = Slimefun.getCfg().getInt("URID.custom-ticker-delay");
+        this.configuredTickRate = Slimefun.getCfg().getInt("URID.custom-ticker-delay");
+        this.currentTickRate = configuredTickRate;
 
         BukkitScheduler scheduler = plugin.getServer().getScheduler();
-        scheduler.runTaskTimerAsynchronously(plugin, this, 100L, tickRate);
+        scheduler.runTaskTimerAsynchronously(plugin, this, 100L, 1L);
     }
 
     /**
@@ -81,82 +101,177 @@ public class TickerTask implements Runnable {
 
     @Override
     public void run() {
-        if (paused) {
+        if (paused || running) {
             return;
         }
 
+        if (tickCounter > 0) {
+            tickCounter--;
+            return;
+        }
+
+        running = true;
+        thisTickStamp = System.currentTimeMillis();
+        Slimefun.getProfiler().start();
+
         try {
-            // If this method is actually still running... DON'T
-            if (running) {
-                return;
-            }
-
-            running = true;
-            Slimefun.getProfiler().start();
-            Set<BlockTicker> tickers = new HashSet<>();
-
-            // Run our ticker code
             if (!halted) {
-                Set<Map.Entry<ChunkPosition, Set<TickLocation>>> loc;
-
-                synchronized (tickingLocations) {
-                    loc = new HashSet<>(tickingLocations.entrySet());
-                }
-
-                for (Map.Entry<ChunkPosition, Set<TickLocation>> entry : loc) {
-                    tickChunk(entry.getKey(), tickers, new HashSet<>(entry.getValue()));
+                if (tickNextBigChunk()) {
+                    tickChunks();
                 }
             }
-
-            // Start a new tick cycle for every BlockTicker
-            for (BlockTicker ticker : tickers) {
-                ticker.startNewTick();
-            }
-
+        } catch (Exception | LinkageError x) {
+            Slimefun.logger().log(Level.SEVERE, x, () -> "在執行 BlockTicker 任務時捕獲到異常");
+        } finally {
             reset();
             Slimefun.getProfiler().stop();
-        } catch (Exception | LinkageError x) {
-            Slimefun.logger()
-                    .log(
-                            Level.SEVERE,
-                            x,
-                            () -> "An Exception was caught while ticking the Block Tickers Task for Slimefun v"
-                                    + Slimefun.getVersion());
-            reset();
         }
     }
 
-    @ParametersAreNonnullByDefault
-    private void tickChunk(ChunkPosition chunk, Set<BlockTicker> tickers, Set<TickLocation> locations) {
-        try {
-            // Only continue if the Chunk is actually loaded
+    private boolean tickNextBigChunk() {
+        int tickLimit = getTickTimeLimit();
+
+        while (!bigChunksQueue.isEmpty()) {
+            Map.Entry<ChunkPosition, Set<TickLocation>> entry = bigChunksQueue.peek();
+            ChunkPosition chunk = entry.getKey();
+            Set<TickLocation> locs = entry.getValue();
+
             if (chunk.isLoaded()) {
-                for (TickLocation l : locations) {
+                boolean skip = chunk.equals(lastBigChunk);
+                lastBigChunk = chunk;
+
+                List<TickLocation> locList = new ArrayList<>(locs);
+
+                for (int i = skip ? (lastBigChunkProcessed + 1) : 0; i < locList.size(); i++) {
+                    if (System.currentTimeMillis() - thisTickStamp >= tickLimit) {
+                        return false;
+                    }
+
+                    TickLocation l = locList.get(i);
+                    lastBigChunkProcessed = i;
+
                     if (l.isUniversal()) {
-                        tickUniversalLocation(l.getUuid(), l.getLocation(), tickers);
+                        tickUniversalLocation(l.getUuid(), l.getLocation(), tickersToReset);
                     } else {
-                        tickLocation(tickers, l.getLocation());
+                        tickLocation(tickersToReset, l.getLocation());
                     }
                 }
             }
-        } catch (ArrayIndexOutOfBoundsException | NumberFormatException x) {
-            Slimefun.logger()
-                    .log(Level.SEVERE, x, () -> "An Exception has occurred while trying to resolve Chunk: " + chunk);
+            bigChunksQueue.poll();
+            lastBigChunk = null;
+            lastBigChunkProcessed = -1;
         }
+        return true;
+    }
+
+    private void tickChunks() {
+        int tickLimit = getTickTimeLimit();
+
+        if (chunksIterator == null || !chunksIterator.hasNext()) {
+
+            millisPerTick = System.currentTimeMillis() - lastMillis;
+            lastMillis = System.currentTimeMillis();
+            currentTickRate = getSuggestTick();
+            tickCounter = currentTickRate;
+
+            for (BlockTicker ticker : tickersToReset) {
+                ticker.startNewTick();
+            }
+            tickersToReset.clear();
+
+            synchronized (tickingLocations) {
+                chunksIterator = new ArrayList<>(tickingLocations.entrySet()).iterator();
+            }
+            return;
+        }
+
+        while (chunksIterator.hasNext()) {
+            if (System.currentTimeMillis() - thisTickStamp >= tickLimit) {
+                return;
+            }
+
+            Map.Entry<ChunkPosition, Set<TickLocation>> entry = chunksIterator.next();
+            ChunkPosition chunk = entry.getKey();
+            Set<TickLocation> locs = entry.getValue();
+
+            if (locs.isEmpty() || !chunk.isLoaded()) {
+                continue;
+            }
+
+            if (locs.size() > 300) {
+                bigChunksQueue.add(entry);
+                continue;
+            }
+
+            for (TickLocation l : locs) {
+                if (l.isUniversal()) {
+                    tickUniversalLocation(l.getUuid(), l.getLocation(), tickersToReset);
+                } else {
+                    tickLocation(tickersToReset, l.getLocation());
+                }
+            }
+        }
+    }
+
+    public int getTickTimeLimit() {
+        double tps = 20.0;
+        try {
+            tps = CMI.getInstance().getLagMeter().getTPS(100);
+        } catch (Exception ignored) {
+        }
+
+        double avgTickTime = 20.0;
+        try {
+            avgTickTime = Bukkit.getServer().getAverageTickTime();
+        } catch (NoSuchMethodError | Exception ignored) {
+        }
+
+        if (tps <= 15.0 || avgTickTime >= 50.0) {
+            return 1;
+        } else if (tps <= 16.0 || avgTickTime >= 48.0) {
+            return 2;
+        } else if (tps <= 17.0 || avgTickTime >= 45.0) {
+            return 4;
+        } else if (tps <= 18.0 || avgTickTime >= 40.0) {
+            return 6;
+        } else if (tps <= 19.0 || avgTickTime >= 35.0) {
+            return 8;
+        }
+        return 10;
+    }
+
+    public int getSuggestTick() {
+        double tps = 20.0;
+        try {
+            tps = CMI.getInstance().getLagMeter().getTPS(100);
+        } catch (Exception ignored) {
+        }
+
+        if (millisPerTick == 0) return configuredTickRate;
+
+        int t = (int) (1000L * currentTickRate / millisPerTick);
+        t = Math.max(2, Math.min(t, 50));
+
+        if (tps <= 15.0) {
+            return t * 5;
+        } else if (tps <= 16.0) {
+            return t * 4;
+        } else if (tps <= 17.0) {
+            return t * 3;
+        } else if (tps <= 18.0) {
+            return t * 2;
+        } else if (tps <= 19.0) {
+            return (int) (t * 1.5);
+        }
+        return t;
     }
 
     private void tickLocation(@Nonnull Set<BlockTicker> tickers, @Nonnull Location l) {
         var blockData = StorageCacheUtils.getBlock(l);
-        if (blockData == null || !blockData.isDataLoaded() || blockData.isPendingRemove()) {
-            return;
-        }
+        if (blockData == null || !blockData.isDataLoaded() || blockData.isPendingRemove()) return;
 
         SlimefunItem item = SlimefunItem.getById(blockData.getSfId());
-
-        if (item != null && item.getBlockTicker() != null) {
-            if (item.isDisabledIn(l.getWorld())) {
-                return;
-            }
+        if (item != null && item.getBlockTicker() != null && !item.isDisabledIn(l.getWorld())) {
 
             try {
                 if (item.getBlockTicker().isSynchronized()) {
@@ -168,10 +283,7 @@ public class TickerTask implements Runnable {
                      * are always ran with a 50ms delay (1 game tick)
                      */
                     Slimefun.runSync(() -> {
-                        if (blockData.isPendingRemove()) {
-                            return;
-                        }
-                        tickBlock(l, item, blockData, System.nanoTime());
+                        if (!blockData.isPendingRemove()) tickBlock(l, item, blockData, System.nanoTime());
                     });
                 } else {
                     long timestamp = Slimefun.getProfiler().newEntry();
@@ -191,10 +303,7 @@ public class TickerTask implements Runnable {
         var data = StorageCacheUtils.getUniversalBlock(uuid);
         var item = SlimefunItem.getById(data.getSfId());
 
-        if (item != null && item.getBlockTicker() != null) {
-            if (item.isDisabledIn(l.getWorld())) {
-                return;
-            }
+        if (item != null && item.getBlockTicker() != null && !item.isDisabledIn(l.getWorld())) {
 
             try {
                 if (item.getBlockTicker().isSynchronized()) {
@@ -206,10 +315,7 @@ public class TickerTask implements Runnable {
                      * are always ran with a 50ms delay (1 game tick)
                      */
                     Slimefun.runSync(() -> {
-                        if (data.isPendingRemove()) {
-                            return;
-                        }
-                        tickBlock(l, item, data, System.nanoTime());
+                        if (!data.isPendingRemove()) tickBlock(l, item, data, System.nanoTime());
                     });
                 } else {
                     long timestamp = Slimefun.getProfiler().newEntry();
@@ -231,13 +337,13 @@ public class TickerTask implements Runnable {
                 if (data instanceof SlimefunUniversalData universalData) {
                     item.getBlockTicker().tick(l.getBlock(), item, universalData);
                 } else {
-                    throw new IllegalStateException("BlockTicker is universal but item is non-universal!");
+                    throw new IllegalStateException("BlockTicker 是通用的，但物品不是通用的!");
                 }
             } else {
                 if (data instanceof SlimefunBlockData blockData) {
                     item.getBlockTicker().tick(l.getBlock(), item, blockData);
                 } else {
-                    throw new IllegalStateException("BlockTicker is non-universal but item is universal!");
+                    throw new IllegalStateException("BlockTicker 不是通用的，但物品是通用的!");
                 }
             }
         } catch (Exception | LinkageError x) {
@@ -260,9 +366,9 @@ public class TickerTask implements Runnable {
             Slimefun.logger().log(Level.SEVERE, "X: {0} Y: {1} Z: {2} ({3})", new Object[] {
                 l.getBlockX(), l.getBlockY(), l.getBlockZ(), item.getId()
             });
-            Slimefun.logger().log(Level.SEVERE, "在过去的 4 个 Tick 中发生多次错误，该方块对应的机器已被停用。");
-            Slimefun.logger().log(Level.SEVERE, "请在 /plugins/Slimefun/error-reports/ 文件夹中查看错误详情。");
-            Slimefun.logger().log(Level.SEVERE, "如果要反馈错误,请向他人发送上述错误报告文件,而不是发送这个窗口的截图");
+            Slimefun.logger().log(Level.SEVERE, "在過去的 4 個 Tick 中發生多次錯誤，該方塊對應的機器已被停用");
+            Slimefun.logger().log(Level.SEVERE, "請在 /plugins/Slimefun/error-reports/ 文件夾中查看錯誤詳情");
+            Slimefun.logger().log(Level.SEVERE, "如果你要向他人求助，請向他人發送上述錯誤報告文件，而不是發送這個窗口的截圖");
             Slimefun.logger().log(Level.SEVERE, " ");
             bugs.remove(position);
 
@@ -280,13 +386,8 @@ public class TickerTask implements Runnable {
         halted = true;
     }
 
-    /**
-     * This returns the delay between ticks
-     *
-     * @return The tick delay
-     */
     public int getTickRate() {
-        return tickRate;
+        return currentTickRate;
     }
 
     /**
@@ -299,9 +400,9 @@ public class TickerTask implements Runnable {
     @Nonnull
     public Map<ChunkPosition, Set<Location>> getLocations() {
         return tickingLocations.entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().stream()
-                        .map(TickLocation::getLocation)
-                        .collect(Collectors.toUnmodifiableSet())));
+            .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().stream()
+                .map(TickLocation::getLocation)
+                .collect(Collectors.toUnmodifiableSet())));
     }
 
     /**
@@ -331,27 +432,27 @@ public class TickerTask implements Runnable {
      */
     @Nonnull
     public Set<Location> getLocations(@Nonnull Chunk chunk) {
-        Validate.notNull(chunk, "The Chunk cannot be null!");
+        Validate.notNull(chunk, "該 Chunk 不能為空!");
 
         Set<TickLocation> locations = tickingLocations.getOrDefault(new ChunkPosition(chunk), Collections.emptySet());
         return locations.stream().map(TickLocation::getLocation).collect(Collectors.toUnmodifiableSet());
     }
 
     /**
-     * 返回一个给定区块下的 <strong>只读</strong> 的 {@link Map}
-     * 代表每个 {@link ChunkPosition} 中有 {@link UniversalBlock} 属性的物品
+     * 返回一個給定區塊下的 <strong>只讀</strong> 的 {@link Map}
+     * 代表每個 {@link ChunkPosition} 中有 {@link UniversalBlock} 屬性的物品
      * Tick 的 {@link Location 位置}集合.
      *
-     * 其中包含的 {@link Location} 可以是已加载或卸载的 {@link Chunk}
+     * 其中包含的 {@link Location} 可以是已加載或卸載的 {@link Chunk}
      *
      * @param chunk
      *            {@link Chunk}
      *
-     * @return 包含所有机器 Tick {@link TickLocation 位置}的只读 {@link Map}
+     * @return 包含所有機器 Tick {@link TickLocation 位置}的只讀 {@link Map}
      */
     @Nonnull
     public Set<TickLocation> getTickLocations(@Nonnull Chunk chunk) {
-        Validate.notNull(chunk, "The Chunk cannot be null!");
+        Validate.notNull(chunk, "該 Chunk 不能為空!");
 
         return tickingLocations.getOrDefault(new ChunkPosition(chunk), Collections.emptySet());
     }
@@ -367,13 +468,13 @@ public class TickerTask implements Runnable {
     }
 
     public void enableTicker(@Nonnull Location l, @Nullable UUID uuid) {
-        Validate.notNull(l, "Location cannot be null!");
+        Validate.notNull(l, "位置不能為空!");
 
         synchronized (tickingLocations) {
             ChunkPosition chunk = new ChunkPosition(l.getWorld(), l.getBlockX() >> 4, l.getBlockZ() >> 4);
             final var tickPosition = uuid == null
-                    ? new TickLocation(new BlockPosition(l))
-                    : new TickLocation(new BlockPosition(l), uuid);
+                ? new TickLocation(new BlockPosition(l))
+                : new TickLocation(new BlockPosition(l), uuid);
 
             /*
               Note that all the values in #tickingLocations must be thread-safe.
@@ -404,7 +505,7 @@ public class TickerTask implements Runnable {
      *            The {@link Location} to remove
      */
     public void disableTicker(@Nonnull Location l) {
-        Validate.notNull(l, "Location cannot be null!");
+        Validate.notNull(l, "位置不能為空!");
 
         synchronized (tickingLocations) {
             ChunkPosition chunk = new ChunkPosition(l.getWorld(), l.getBlockX() >> 4, l.getBlockZ() >> 4);
@@ -431,8 +532,7 @@ public class TickerTask implements Runnable {
      *            The {@link UUID} to remove
      */
     public void disableTicker(@Nonnull UUID uuid) {
-        Validate.notNull(uuid, "Universal Data ID cannot be null!");
-
+        Validate.notNull(uuid, "通用數據 ID 不能為空!");
         synchronized (tickingLocations) {
             tickingLocations.values().forEach(loc -> loc.removeIf(tk -> uuid.equals(tk.getUuid())));
         }

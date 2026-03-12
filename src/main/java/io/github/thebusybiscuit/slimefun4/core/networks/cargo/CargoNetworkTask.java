@@ -93,7 +93,8 @@ class CargoNetworkTask implements Runnable {
 
                 if (System.currentTimeMillis() - startMillis >= tickLimit) {
                     PROGRESS_TRACKER.put(regulatorLoc, j + 1);
-                    Slimefun.getProfiler().closeEntry(network.getRegulator(), SlimefunItems.CARGO_MANAGER.getItem(), timestamp);
+                    Slimefun.getProfiler()
+                        .closeEntry(network.getRegulator(), SlimefunItems.CARGO_MANAGER.getItem(), timestamp);
                     return;
                 }
             }
@@ -103,11 +104,7 @@ class CargoNetworkTask implements Runnable {
         } catch (Exception | LinkageError x) {
             PROGRESS_TRACKER.remove(regulatorLoc);
             Slimefun.logger()
-                .log(
-                    Level.SEVERE,
-                    x,
-                    () -> "在運行物流網路時捕獲到異常 @ "
-                        + new BlockPosition(network.getRegulator()));
+                .log(Level.SEVERE, x, () -> "在運行物流網路時捕獲到異常 @ " + new BlockPosition(network.getRegulator()));
         }
 
         // Submit a timings report
@@ -118,20 +115,27 @@ class CargoNetworkTask implements Runnable {
         double tps = 20.0;
         try {
             tps = CMI.getInstance().getLagMeter().getTPS(100);
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         double avgTickTime = 20.0;
         try {
             avgTickTime = Bukkit.getServer().getAverageTickTime();
-        } catch (NoSuchMethodError | Exception ignored) {}
-
-        if (tps < 18.0 || avgTickTime >= 45.0) {
-            return 2L;
+        } catch (NoSuchMethodError | Exception ignored) {
         }
 
-        long tps2 = 2L + (long)((45.0 - avgTickTime) / 4.0);
-
-        return Math.max(2L, Math.min(tps2, 10L));
+        if (tps <= 15.0 || avgTickTime >= 50.0) {
+            return 1L;
+        } else if (tps <= 16.0 || avgTickTime >= 48.0) {
+            return 2L;
+        } else if (tps <= 17.0 || avgTickTime >= 45.0) {
+            return 4L;
+        } else if (tps <= 18.0 || avgTickTime >= 40.0) {
+            return 6L;
+        } else if (tps <= 19.0 || avgTickTime >= 35.0) {
+            return 8L;
+        }
+        return 10L;
     }
 
     @ParametersAreNonnullByDefault
@@ -203,11 +207,16 @@ class CargoNetworkTask implements Runnable {
             // or the index at which to start searching for valid output nodes
             index = network.roundRobin.getOrDefault(inputNode, 0);
             // Use an ArrayDeque to perform round-robin sorting
+            // Since the impl for roundRobinSort just does Deque.addLast(Deque#removeFirst)
+            // An ArrayDequeue is preferable as opposed to a LinkedList:
+            // - The number of elements does not change.
+            // - ArrayDequeue has better iterative performance
             Deque<Location> tempDestinations = new ArrayDeque<>(outputNodes);
             roundRobinSort(index, tempDestinations);
             destinations = tempDestinations;
         } else {
             // Using an ArrayList here since we won't need to sort the destinations
+            // The ArrayList has the best performance for iteration bar a primitive array
             destinations = new ArrayList<>(outputNodes);
         }
 
