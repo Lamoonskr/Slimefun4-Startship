@@ -328,19 +328,27 @@ public class GEOMiner extends SlimefunItem
             }
             return;
         }
-
-        Slimefun.getDatabaseManager()
+        // fix issue 1147 : concurrent geo mining leads to duplication in geo resources
+        SlimefunChunkData chunkData =
+            Slimefun.getDatabaseManager().getBlockDataController().getChunkDataFromCache(b.getLocation());
+        if (chunkData != null && chunkData.isDataLoaded()) {
+            // the data is fully loaded
+            if (chunkData.getAllData().isEmpty()) {
+                updateHologram(b, "&4需要先進行地形掃描!");
+            } else {
+                start(b, inv);
+            }
+        } else {
+            // load chunk
+            Slimefun.getDatabaseManager()
                 .getBlockDataController()
                 .getChunkDataAsync(b.getChunk(), new IAsyncReadCallback<>() {
                     @Override
                     public void onResult(SlimefunChunkData result) {
-                        if (result.getAllData().isEmpty()) {
-                            updateHologram(b, "&4需要先進行地形掃描!");
-                        } else {
-                            start(b, inv);
+                        updateHologram(b, "&4區塊數據加載中...");
                         }
-                    }
                 });
+        }
     }
 
     private void start(@Nonnull Block b, @Nonnull BlockMenu inv) {

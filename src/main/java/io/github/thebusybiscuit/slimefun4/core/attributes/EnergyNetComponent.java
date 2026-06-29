@@ -24,6 +24,8 @@ import org.bukkit.Location;
  * You can specify the Type of Block via {@link EnergyNetComponent#getEnergyComponentType()}.
  * You can also specify a capacity for this Block via {@link EnergyNetComponent#getCapacity()}.
  *
+ * You can support your machine to store long value of energy via {@link EnergyNetComponent#getCapacityLong()}, and make {@link EnergyNetComponent#getCapacity()} returns Integer.MAX_VALUE
+ *
  * @author TheBusyBiscuit
  *
  * @see EnergyNetComponentType
@@ -47,6 +49,11 @@ public interface EnergyNetComponent extends ItemAttribute {
      *
      * @return The max amount of electricity this Block can store.
      */
+    default long getCapacityLong() {
+        return getCapacity();
+    }
+
+    @Deprecated
     int getCapacity();
 
     /**
@@ -56,7 +63,7 @@ public interface EnergyNetComponent extends ItemAttribute {
      * @return Whether this {@link EnergyNetComponent} can store energy.
      */
     default boolean isChargeable() {
-        return getCapacity() > 0;
+        return getCapacityLong() > 0;
     }
 
     /**
@@ -67,7 +74,7 @@ public interface EnergyNetComponent extends ItemAttribute {
      *
      * @return The charge stored at that {@link Location}
      */
-    default int getCharge(@Nonnull Location l) {
+    default long getChargeLong(@Nonnull Location l) {
         // Emergency fallback, this cannot hold a charge, so we'll just return zero
         if (!isChargeable()) {
             return 0;
@@ -83,181 +90,205 @@ public interface EnergyNetComponent extends ItemAttribute {
             return 0;
         }
 
-        return getCharge(l, blockData);
-    }
-
-    @Deprecated
-    default int getCharge(@Nonnull Location l, @Nonnull Config config) {
-        Slimefun.logger().log(Level.FINE, "正在调用旧 BlockStorage 的方法, 建议使用对应附属的新方块存储适配版.");
-
-        Validate.notNull(l, "Location was null!");
-
-        // Emergency fallback, this cannot hold a charge, so we'll just return zero
-        if (!isChargeable()) {
-            return 0;
+            return getChargeLong(l, blockData);
         }
 
-        var blockData = StorageCacheUtils.getBlock(l);
-        if (blockData == null || blockData.isPendingRemove()) {
-            return 0;
+        @Deprecated
+        default int getCharge(@Nonnull Location l) {
+            return (int) NumberUtils.clamp(Integer.MIN_VALUE, getChargeLong(l), Integer.MAX_VALUE);
         }
 
-        if (!blockData.isDataLoaded()) {
-            StorageCacheUtils.requestLoad(blockData);
-            return 0;
-        }
+        @Deprecated
+        default int getCharge(@Nonnull Location l, @Nonnull Config config) {
+            Slimefun.logger().log(Level.FINE, "正在调用旧 BlockStorage 的方法, 建议使用对应附属的新方块存储适配版.");
 
-        return getCharge(l, blockData);
-    }
+            Validate.notNull(l, "Location was null!");
 
-    /**
-     * This returns the currently stored charge at a given {@link Location}.
-     * object for this {@link Location}.
-     *
-     * @param l
-     *            The target {@link Location}
-     * @param data
-     *            The data at this {@link Location}
-     *
-     * @return The charge stored at that {@link Location}
-     */
-    default int getCharge(@Nonnull Location l, @Nonnull SlimefunBlockData data) {
-        Validate.notNull(l, "Location was null!");
-        Validate.notNull(data, "data was null!");
-
-        // Emergency fallback, this cannot hold a charge, so we'll just return zero
-        if (!isChargeable()) {
-            return 0;
-        }
-
-        String charge = data.getData("energy-charge");
-
-        if (charge != null) {
-            return Integer.parseInt(charge);
-        } else {
-            return 0;
-        }
-    }
-
-    /**
-     * This method sets the charge which is stored at a given {@link Location}
-     * If this {@link EnergyNetComponent} is of type {@code EnergyNetComponentType.CAPACITOR}, then
-     * this method will automatically update the texture of this {@link Capacitor} as well.
-     *
-     * @param l
-     *            The target {@link Location}
-     * @param charge
-     *            The new charge
-     */
-    default void setCharge(@Nonnull Location l, int charge) {
-        Validate.notNull(l, "Location was null!");
-        Validate.isTrue(charge >= 0, "You can only set a charge of zero or more!");
-
-        try {
-            int capacity = getCapacity();
-
-            // This method only makes sense if we can actually store energy
-            if (capacity > 0) {
-                charge = NumberUtils.clamp(0, charge, capacity);
-
-                // Do we even need to update the value?
-                if (charge != getCharge(l)) {
-                    var blockData = StorageCacheUtils.getBlock(l);
-
-                    if (blockData == null || blockData.isPendingRemove()) {
-                        return;
-                    }
-
-                    if (!blockData.isDataLoaded()) {
-                        StorageCacheUtils.requestLoad(blockData);
-                        return;
-                    }
-
-                    blockData.setData("energy-charge", String.valueOf(charge));
-
-                    // Update the capacitor texture
-                    if (getEnergyComponentType() == EnergyNetComponentType.CAPACITOR) {
-                        SlimefunUtils.updateCapacitorTexture(l, charge, capacity);
-                    }
-                }
+            // Emergency fallback, this cannot hold a charge, so we'll just return zero
+            if (!isChargeable()) {
+                return 0;
             }
-        } catch (Exception | LinkageError x) {
-            Slimefun.logger()
-                    .log(
+
+            var blockData = StorageCacheUtils.getBlock(l);
+            if (blockData == null || blockData.isPendingRemove()) {
+                return 0;
+            }
+
+            if (!blockData.isDataLoaded()) {
+                StorageCacheUtils.requestLoad(blockData);
+                return 0;
+            }
+
+            return getCharge(l, blockData);
+        }
+
+        @Deprecated
+        default int getCharge(@Nonnull Location l, @Nonnull SlimefunBlockData data) {
+            return (int) NumberUtils.longToInt(getChargeLong(l, data));
+        }
+        /**
+         * This returns the currently stored charge at a given {@link Location}.
+         * object for this {@link Location}.
+         *
+         * @param l
+         *            The target {@link Location}
+         * @param data
+         *            The data at this {@link Location}
+         *
+         * @return The charge stored at that {@link Location}
+         */
+        default long getChargeLong(@Nonnull Location l, @Nonnull SlimefunBlockData data) {
+            Validate.notNull(l, "Location was null!");
+            Validate.notNull(data, "data was null!");
+
+            // Emergency fallback, this cannot hold a charge, so we'll just return zero
+            if (!isChargeable()) {
+                return 0;
+            }
+
+            String charge = data.getData("energy-charge");
+
+            if (charge != null) {
+                // parseLong compatible with old int values
+                return Long.parseLong(charge);
+            } else {
+                return 0;
+            }
+        }
+
+            @Deprecated
+            default void setCharge(@Nonnull Location l, int charge) {
+                setCharge(l, (long) charge);
+            }
+
+            /**
+             * This method sets the charge which is stored at a given {@link Location}
+             * If this {@link EnergyNetComponent} is of type {@code EnergyNetComponentType.CAPACITOR}, then
+             * this method will automatically update the texture of this {@link Capacitor} as well.
+             *
+             * @param l
+             *            The target {@link Location}
+             * @param charge
+             *            The new charge
+             */
+            default void setCharge(@Nonnull Location l, long charge) {
+                Validate.notNull(l, "Location was null!");
+                Validate.isTrue(charge >= 0, "You can only set a charge of zero or more!");
+
+                try {
+                    long capacity = getCapacity();
+
+                    // This method only makes sense if we can actually store energy
+                    if (capacity > 0) {
+                        charge = NumberUtils.clamp(0, charge, capacity);
+
+                        // Do we even need to update the value?
+                        if (charge != getCharge(l)) {
+                            var blockData = StorageCacheUtils.getBlock(l);
+
+                            if (blockData == null || blockData.isPendingRemove()) {
+                                return;
+                            }
+
+                            if (!blockData.isDataLoaded()) {
+                                StorageCacheUtils.requestLoad(blockData);
+                                return;
+                            }
+
+                            blockData.setData("energy-charge", String.valueOf(charge));
+
+                            // Update the capacitor texture
+                            if (getEnergyComponentType() == EnergyNetComponentType.CAPACITOR) {
+                                SlimefunUtils.updateCapacitorTexture(l, (double) charge / capacity);
+                            }
+                        }
+                    }
+                } catch (Exception | LinkageError x) {
+                    Slimefun.logger()
+                        .log(
                             Level.SEVERE,
                             x,
                             () -> "Exception while trying to set the energy-charge for \""
-                                    + getId()
-                                    + "\" at "
-                                    + new BlockPosition(l));
-        }
+                                + getId()
+                                + "\" at "
+                                + new BlockPosition(l));
+                }
+            }
+
+    @Deprecated
+    default void addCharge(@Nonnull Location l, int charge) {
+        addCharge(l, (long) charge);
     }
 
-    default void addCharge(@Nonnull Location l, int charge) {
+    default void addCharge(@Nonnull Location l, long charge) {
         Validate.notNull(l, "Location was null!");
         Validate.isTrue(charge > 0, "You can only add a positive charge!");
 
         try {
-            int capacity = getCapacity();
+            long capacity = getCapacityLong();
 
             // This method only makes sense if we can actually store energy
             if (capacity > 0) {
-                int currentCharge = getCharge(l);
+                long currentCharge = getChargeLong(l);
 
                 // Check if there is even space for new energy
                 if (currentCharge < capacity) {
-                    int newCharge = Math.min(capacity, currentCharge + charge);
+                    long newCharge = NumberUtils.flowSafeAddition(capacity, currentCharge, charge);
                     StorageCacheUtils.setData(l, "energy-charge", String.valueOf(newCharge));
 
                     // Update the capacitor texture
                     if (getEnergyComponentType() == EnergyNetComponentType.CAPACITOR) {
-                        SlimefunUtils.updateCapacitorTexture(l, charge, capacity);
+                        SlimefunUtils.updateCapacitorTexture(l, (double) newCharge / capacity);
                     }
                 }
             }
         } catch (Exception | LinkageError x) {
             Slimefun.logger()
-                    .log(
-                            Level.SEVERE,
-                            x,
-                            () -> "Exception while trying to add an energy-charge for \""
-                                    + getId()
-                                    + "\" at "
-                                    + new BlockPosition(l));
+                .log(
+                    Level.SEVERE,
+                    x,
+                    () -> "Exception while trying to add an energy-charge for \""
+                        + getId()
+                        + "\" at "
+                        + new BlockPosition(l));
         }
     }
-
+    @Deprecated
     default void removeCharge(@Nonnull Location l, int charge) {
+        removeCharge(l, (long) charge);
+    }
+
+    default void removeCharge(@Nonnull Location l, long charge) {
         Validate.notNull(l, "Location was null!");
         Validate.isTrue(charge > 0, "The charge to remove must be greater than zero!");
 
         try {
-            int capacity = getCapacity();
+            long capacity = getCapacityLong();
 
             // This method only makes sense if we can actually store energy
             if (capacity > 0) {
-                int currentCharge = getCharge(l);
+                long currentCharge = getChargeLong(l);
 
                 // Check if there is even energy stored
                 if (currentCharge > 0) {
-                    int newCharge = Math.max(0, currentCharge - charge);
+                    long newCharge = Math.max(0, currentCharge - charge);
                     StorageCacheUtils.setData(l, "energy-charge", String.valueOf(newCharge));
 
                     // Update the capacitor texture
                     if (getEnergyComponentType() == EnergyNetComponentType.CAPACITOR) {
-                        SlimefunUtils.updateCapacitorTexture(l, charge, capacity);
+                        SlimefunUtils.updateCapacitorTexture(l, (double) newCharge / capacity);
                     }
                 }
             }
         } catch (Exception | LinkageError x) {
             Slimefun.logger()
-                    .log(
-                            Level.SEVERE,
-                            x,
-                            () -> "Exception while trying to remove an energy-charge for \""
-                                    + getId()
-                                    + "\" at "
-                                    + new BlockPosition(l));
+                .log(
+                    Level.SEVERE,
+                    x,
+                    () -> "Exception while trying to remove an energy-charge for \""
+                        + getId()
+                        + "\" at "
+                        + new BlockPosition(l));
         }
     }
 }

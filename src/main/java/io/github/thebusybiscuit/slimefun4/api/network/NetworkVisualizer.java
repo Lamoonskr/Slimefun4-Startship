@@ -58,16 +58,16 @@ class NetworkVisualizer implements Runnable {
      */
     private void spawnParticles(@Nonnull Location l) {
         l.getWorld()
-                .spawnParticle(
-                        VersionedParticle.DUST,
-                        l.getX() + 0.5,
-                        l.getY() + 0.5,
-                        l.getZ() + 0.5,
-                        1,
-                        0,
-                        0,
-                        0,
-                        1,
-                        particleOptions);
+            .spawnParticle(
+                VersionedParticle.DUST,
+                l.getX() + 0.5,
+                l.getY() + 0.5,
+                l.getZ() + 0.5,
+                1,
+                0,
+                0,
+                0,
+                1,
+                particleOptions);
     }
 }

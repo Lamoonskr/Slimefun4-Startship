@@ -30,10 +30,10 @@ public class UniversalMenu extends DirtyChestMenu {
     }
 
     public UniversalMenu(
-            @Nonnull UniversalMenuPreset preset,
-            @Nonnull UUID uuid,
-            @Nullable Location lastPresent,
-            ItemStack[] contents) {
+        @Nonnull UniversalMenuPreset preset,
+        @Nonnull UUID uuid,
+        @Nullable Location lastPresent,
+        ItemStack[] contents) {
         super(preset);
         this.uuid = uuid;
 

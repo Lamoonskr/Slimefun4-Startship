@@ -12,6 +12,9 @@ import io.github.thebusybiscuit.slimefun4.core.handlers.BlockUseHandler;
 import io.github.thebusybiscuit.slimefun4.core.handlers.ItemUseHandler;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.implementation.SlimefunItems;
+import io.github.thebusybiscuit.slimefun4.implementation.tasks.armor.RadiationTask;
+import io.github.thebusybiscuit.slimefun4.implementation.tasks.armor.SlimefunArmorTask;
+import io.github.thebusybiscuit.slimefun4.implementation.tasks.armor.SolarHelmetTask;
 import io.github.thebusybiscuit.slimefun4.utils.SlimefunUtils;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -61,7 +64,15 @@ public class SlimefunItemInteractListener implements Listener {
                 e.setCancelled(true);
                 return;
             }
-
+            Bukkit.getScheduler()
+                .runTaskLater(
+                    Slimefun.instance(),
+                    () -> {
+                        SlimefunArmorTask.checkPlayerInstantly(e.getPlayer());
+                        RadiationTask.checkPlayerInstantly(e.getPlayer());
+                        SolarHelmetTask.checkPlayerInstantly(e.getPlayer());
+                    },
+                    1L);
             // Fire our custom Event
             PlayerRightClickEvent event = new PlayerRightClickEvent(e);
             Bukkit.getPluginManager().callEvent(event);

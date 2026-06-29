@@ -34,7 +34,7 @@ public class SlimefunItemSpawnEvent extends Event implements Cancellable {
 
     @ParametersAreNonnullByDefault
     public SlimefunItemSpawnEvent(
-            @Nullable Player player, Location location, ItemStack itemStack, ItemSpawnReason itemSpawnReason) {
+        @Nullable Player player, Location location, ItemStack itemStack, ItemSpawnReason itemSpawnReason) {
         this.location = location;
         this.itemStack = itemStack;
         this.itemSpawnReason = itemSpawnReason;

@@ -1,6 +1,5 @@
 package io.github.thebusybiscuit.slimefun4.core.networks.energy;
 
-import city.norain.slimefun4.utils.MathUtil;
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.thebusybiscuit.slimefun4.api.ErrorReport;
@@ -130,7 +129,7 @@ public class EnergyNet extends Network implements HologramOwner {
                         generators.put(l, provider);
                     } else if (component instanceof SlimefunItem item) {
                         item.warn("This Item is marked as a GENERATOR but does not implement the interface"
-                                + " EnergyNetProvider!");
+                            + " EnergyNetProvider!");
                     }
                     break;
                 default:
@@ -143,7 +142,7 @@ public class EnergyNet extends Network implements HologramOwner {
         AtomicLong timestamp = new AtomicLong(Slimefun.getProfiler().newEntry());
         try {
             if (!regulator.equals(b.getLocation())) {
-                updateHologram(b, "&4偵測到附近有其他調節器", blockData::isPendingRemove);
+                updateHologram(b, "&4偵測到多重能源調節器", blockData::isPendingRemove);
 
                 return;
             }
@@ -151,12 +150,11 @@ public class EnergyNet extends Network implements HologramOwner {
             super.tick();
 
             if (connectorNodes.isEmpty() && terminusNodes.isEmpty()) {
-                updateHologram(b, "&4找不到能源網路", blockData::isPendingRemove);
+                updateHologram(b, "&4&4未找到能源網絡 &e0 個連接", blockData::isPendingRemove);
             } else {
                 long generatorsSupply = tickAllGenerators(timestamp::getAndAdd);
                 long capacitorsSupply = tickAllCapacitors();
-                long supply = generatorsSupply
-                        + capacitorsSupply; // NumberUtils.flowSafeAddition(generatorsSupply, capacitorsSupply);
+                long supply = NumberUtils.flowSafeAddition(generatorsSupply, capacitorsSupply);
                 long remainingEnergy = supply;
                 long demand = 0;
 
@@ -172,7 +170,7 @@ public class EnergyNet extends Network implements HologramOwner {
                     if (!((SlimefunItem) component).getId().equals(data.getSfId())) {
                         var newItem = SlimefunItem.getById(data.getSfId());
                         if (!(newItem instanceof EnergyNetComponent newComponent)
-                                || newComponent.getEnergyComponentType() != EnergyNetComponentType.CONSUMER) {
+                            || newComponent.getEnergyComponentType() != EnergyNetComponentType.CONSUMER) {
                             continue;
                         }
                         consumers.put(loc, newComponent);
@@ -184,31 +182,34 @@ public class EnergyNet extends Network implements HologramOwner {
                         continue;
                     }
 
-                    int capacity = component.getCapacity();
-                    int charge = component.getCharge(loc);
+                    long capacity = component.getCapacityLong();
+                    long charge = component.getChargeLong(loc);
 
                     if (charge < capacity) {
-                        int availableSpace = capacity - charge;
-                        demand = demand + availableSpace; // NumberUtils.flowSafeAddition(demand, availableSpace);
+                        long availableSpace = capacity - charge;
+                        demand = NumberUtils.flowSafeAddition(demand, availableSpace);
 
                         if (remainingEnergy > 0) {
                             if (remainingEnergy > availableSpace) {
                                 component.setCharge(loc, capacity);
                                 remainingEnergy -= availableSpace;
                             } else {
-                                component.setCharge(loc, charge + (int) remainingEnergy);
+                                long curCharge = NumberUtils.flowSafeAddition(charge, remainingEnergy);
+                                component.setCharge(loc, (long) curCharge);
+
                                 remainingEnergy = 0;
                             }
                         }
                     }
                 }
                 storeRemainingEnergy(remainingEnergy);
-                updateHologram(blockData, supply, demand);
+                int machines = generators.size() + capacitors.size() + consumers.size();
+                updateHologram(blockData, supply, demand, machines);
             }
         } finally {
             // We have subtracted the timings from Generators, so they do not show up twice.
             Slimefun.getProfiler()
-                    .closeEntry(b.getLocation(), SlimefunItems.ENERGY_REGULATOR.getItem(), timestamp.get());
+                .closeEntry(b.getLocation(), SlimefunItems.ENERGY_REGULATOR.getItem(), timestamp.get());
         }
     }
 
@@ -224,17 +225,17 @@ public class EnergyNet extends Network implements HologramOwner {
             EnergyNetComponent component = entry.getValue();
 
             if (remainingEnergy > 0) {
-                int capacity = component.getCapacity();
+                long capacity = component.getCapacityLong();
 
                 if (remainingEnergy > capacity) {
                     component.setCharge(loc, capacity);
-                    remainingEnergy -= capacity;
+                    component.setCharge(loc, (long) capacity);
                 } else {
-                    component.setCharge(loc, (int) remainingEnergy);
+                    component.setCharge(loc, (long) remainingEnergy);
                     remainingEnergy = 0;
                 }
             } else {
-                component.setCharge(loc, 0);
+                component.setCharge(loc, 0L);
             }
         }
 
@@ -247,18 +248,18 @@ public class EnergyNet extends Network implements HologramOwner {
             }
 
             EnergyNetProvider component = entry.getValue();
-            int capacity = component.getCapacity();
+            long capacity = component.getCapacityLong();
 
             if (remainingEnergy > 0) {
                 if (remainingEnergy > capacity) {
                     component.setCharge(loc, capacity);
                     remainingEnergy -= capacity;
                 } else {
-                    component.setCharge(loc, (int) remainingEnergy);
+                    component.setCharge(loc, remainingEnergy);
                     remainingEnergy = 0;
                 }
             } else {
-                component.setCharge(loc, 0);
+                component.setCharge(loc, 0L);
             }
         }
     }
@@ -293,10 +294,10 @@ public class EnergyNet extends Network implements HologramOwner {
                     continue;
                 }
 
-                int energy = provider.getGeneratedOutput(loc, data);
+                long energy = provider.getGeneratedOutputLong(loc, data);
 
                 if (provider.isChargeable()) {
-                    energy = MathUtil.saturatedAdd(energy, provider.getCharge(loc));
+                    energy = NumberUtils.flowSafeAddition(energy, (long) provider.getChargeLong(loc));
                 }
 
                 if (provider.willExplode(loc, data)) {
@@ -308,7 +309,7 @@ public class EnergyNet extends Network implements HologramOwner {
                         loc.getWorld().createExplosion(loc, 0F, false);
                     });
                 } else {
-                    supply = supply + energy; // = NumberUtils.flowSafeAddition(supply, energy);
+                    supply = NumberUtils.flowSafeAddition(supply, energy);
                 }
             } catch (Exception | LinkageError throwable) {
                 explodedBlocks.add(loc);
@@ -331,22 +332,21 @@ public class EnergyNet extends Network implements HologramOwner {
         long supply = 0;
 
         for (Map.Entry<Location, EnergyNetComponent> entry : capacitors.entrySet()) {
-            supply = supply + entry.getValue().getCharge(entry.getKey()); // NumberUtils.flowSafeAddition(supply,
-            // entry.getValue().getCharge(entry.getKey()));
+            supply = NumberUtils.flowSafeAddition(supply, entry.getValue().getChargeLong(entry.getKey()));
         }
 
         return supply;
     }
 
-    private void updateHologram(@Nonnull SlimefunBlockData data, double supply, double demand) {
+    private void updateHologram(@Nonnull SlimefunBlockData data, double supply, double demand, int machines) {
         if (demand > supply) {
             String netLoss = NumberUtils.getCompactDouble(demand - supply);
             updateHologram(
-                    data.getLocation().getBlock(), "&4&l- &c" + netLoss + " &7J &e\u26A1", data::isPendingRemove);
+                data.getLocation().getBlock(), "&4&l- &c" + netLoss + " &7J &e\u26A1 &e" + machines + " 個連接", data::isPendingRemove);
         } else {
             String netGain = NumberUtils.getCompactDouble(supply - demand);
             updateHologram(
-                    data.getLocation().getBlock(), "&2&l+ &a" + netGain + " &7J &e\u26A1", data::isPendingRemove);
+                data.getLocation().getBlock(), "&2&l+ &a" + netGain + " &7J &e\u26A1 &e" + machines + " 個連接", data::isPendingRemove);
         }
     }
 
@@ -371,8 +371,8 @@ public class EnergyNet extends Network implements HologramOwner {
      */
     @Nullable public static EnergyNet getNetworkFromLocation(@Nonnull Location l) {
         return Slimefun.getNetworkManager()
-                .getNetworkFromLocation(l, EnergyNet.class)
-                .orElse(null);
+            .getNetworkFromLocation(l, EnergyNet.class)
+            .orElse(null);
     }
 
     /**

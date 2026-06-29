@@ -26,7 +26,7 @@ public class AsyncAutoEnchanterProcessEvent extends Event implements Cancellable
     private boolean cancelled;
 
     public AsyncAutoEnchanterProcessEvent(
-            @Nonnull ItemStack item, @Nonnull ItemStack enchantedBook, @Nonnull BlockMenu menu) {
+        @Nonnull ItemStack item, @Nonnull ItemStack enchantedBook, @Nonnull BlockMenu menu) {
         super(true);
 
         Validate.notNull(item, "The item to enchant cannot be null!");

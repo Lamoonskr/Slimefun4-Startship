@@ -167,7 +167,7 @@ public class ItemSetting<T> {
         Object configuredValue = Slimefun.getItemCfg().getValue(item.getId() + '.' + getKey());
 
         if (defaultValue.getClass().isInstance(configuredValue)
-                || (configuredValue instanceof List && defaultValue instanceof List)) {
+            || (configuredValue instanceof List && defaultValue instanceof List)) {
             // We can do an unsafe cast here, we did an isInstance(...) check before!
             T newValue = (T) configuredValue;
 
@@ -175,38 +175,38 @@ public class ItemSetting<T> {
                 this.value = newValue;
             } else {
                 // @formatter:off
-                item.warn("發現在 Items.yml 中有無效的物品設置!"
-                        + "\n  在 \""
-                        + item.getId()
-                        + "."
-                        + getKey()
-                        + "\""
-                        + "\n  "
-                        + configuredValue
-                        + " 不是一个有效值!"
-                        + "\n"
-                        + getErrorMessage());
-                // @formatter:on
-            }
-        } else {
-            this.value = defaultValue;
-            String found = configuredValue == null
-                    ? "null"
-                    : configuredValue.getClass().getSimpleName();
-
-            // @formatter:off
-            item.warn("發現在 Items.yml 中有無效的物品設置!"
-                    + "\n请只设置有效的值."
+                item.warn("发现在 Items.yml 中有无效的物品设置!"
                     + "\n  在 \""
                     + item.getId()
                     + "."
                     + getKey()
                     + "\""
-                    + "\n  期望值為 \""
-                    + defaultValue.getClass().getSimpleName()
-                    + "\" 但填寫了: \""
-                    + found
-                    + "\"");
+                    + "\n  "
+                    + configuredValue
+                    + " 不是一个有效值!"
+                    + "\n"
+                    + getErrorMessage());
+                // @formatter:on
+            }
+        } else {
+            this.value = defaultValue;
+            String found = configuredValue == null
+                ? "null"
+                : configuredValue.getClass().getSimpleName();
+
+            // @formatter:off
+            item.warn("發現在 Items.yml 中有無效的物品設置!"
+                + "\n请只设置有效的值."
+                + "\n  在 \""
+                + item.getId()
+                + "."
+                + getKey()
+                + "\""
+                + "\n  期望值为 \""
+                + defaultValue.getClass().getSimpleName()
+                + "\" 但填写了: \""
+                + found
+                + "\"");
             // @formatter:on
         }
     }
@@ -215,13 +215,13 @@ public class ItemSetting<T> {
     public String toString() {
         T currentValue = this.value != null ? this.value : defaultValue;
         return getClass().getSimpleName()
-                + " {"
-                + getKey()
-                + " = "
-                + currentValue
-                + " (default: "
-                + getDefaultValue()
-                + ")";
+            + " {"
+            + getKey()
+            + " = "
+            + currentValue
+            + " (default: "
+            + getDefaultValue()
+            + ")";
     }
 
     @Override

@@ -14,14 +14,14 @@ public abstract class SqlCommonConfig implements ISqlCommonConfig {
     protected final int maxConnection;
 
     public SqlCommonConfig(
-            String host,
-            int port,
-            String database,
-            String tablePrefix,
-            String user,
-            String passwd,
-            boolean useSsl,
-            int maxConnection) {
+        String host,
+        int port,
+        String database,
+        String tablePrefix,
+        String user,
+        String passwd,
+        boolean useSsl,
+        int maxConnection) {
         this.host = host;
         this.port = port;
         this.database = database;
@@ -48,7 +48,7 @@ public abstract class SqlCommonConfig implements ISqlCommonConfig {
 
         config.setMaximumPoolSize(maxConnection);
 
-        config.setLeakDetectionThreshold(8000);
+        config.setLeakDetectionThreshold(15000);
 
         return new HikariDataSource(config);
     }

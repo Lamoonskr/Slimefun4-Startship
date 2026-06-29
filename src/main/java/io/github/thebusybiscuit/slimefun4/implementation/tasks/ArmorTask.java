@@ -35,7 +35,7 @@ import org.bukkit.potion.PotionEffectType;
  *
  */
 public class ArmorTask implements Runnable {
-
+    private static ArmorTask instance;
     private final Set<PotionEffect> radiationEffects;
     private final boolean radioactiveFire;
 
@@ -46,6 +46,7 @@ public class ArmorTask implements Runnable {
      *            Whether radiation also causes a {@link Player} to burn
      */
     public ArmorTask(boolean radioactiveFire) {
+        instance = this;
         this.radioactiveFire = radioactiveFire;
 
         Set<PotionEffect> effects = new HashSet<>();
@@ -57,7 +58,22 @@ public class ArmorTask implements Runnable {
         effects.add(new PotionEffect(VersionedPotionEffectType.MINING_FATIGUE, 400, 1));
         radiationEffects = Collections.unmodifiableSet(effects);
     }
+    public static void checkPlayerInstantly(@Nonnull Player p) {
+        if (instance != null && p.isValid() && !p.isDead()) {
+            PlayerProfile.get(p, profile -> {
+                ItemStack[] armor = p.getInventory().getArmorContents();
+                HashedArmorpiece[] cachedArmor = profile.getArmor();
 
+                instance.handleSlimefunArmor(p, armor, cachedArmor);
+
+                if (instance.hasSunlight(p)) {
+                    instance.checkForSolarHelmet(p);
+                }
+
+                instance.checkForRadiation(p, profile);
+            });
+        }
+    }
     /**
      * This returns a {@link Set} of {@link PotionEffect PotionEffects} which get applied to
      * a {@link Player} when they are exposed to deadly radiation.

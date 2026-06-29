@@ -3,7 +3,6 @@ package io.github.thebusybiscuit.slimefun4.implementation.items.androids;
 import city.norain.slimefun4.SlimefunExtended;
 import city.norain.slimefun4.api.menu.UniversalMenu;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
-import io.github.bakedlibs.dough.blocks.Vein;
 import io.github.bakedlibs.dough.protection.Interaction;
 import io.github.thebusybiscuit.slimefun4.api.MinecraftVersion;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
@@ -11,7 +10,6 @@ import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import io.github.thebusybiscuit.slimefun4.utils.tags.SlimefunTag;
-import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
 import javax.annotation.Nonnull;
@@ -49,16 +47,42 @@ public class WoodcutterAndroid extends ProgrammableAndroid {
         }
 
         if (Tag.LOGS.isTagged(target.getType())) {
-            List<Block> list = Vein.find(target, MAX_REACH, block -> Tag.LOGS.isTagged(block.getType()));
+            Material logType = target.getType();
+            int radius = (logType == Material.ACACIA_LOG || logType == Material.STRIPPED_ACACIA_LOG) ? 5 : 3;
+            int maxHeight = 32;
 
-            if (!list.isEmpty()) {
-                Block log = list.get(list.size() - 1);
-                log.getWorld().playEffect(log.getLocation(), Effect.STEP_SOUND, log.getType());
+            Block highestLog = null;
+            Block rootLog = null;
+
+            searchLoop:
+            for (int dy = maxHeight; dy >= 0; dy--) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        Block checkBlock = target.getRelative(dx, dy, dz);
+
+                        if (checkBlock.getType() == logType) {
+                            if (dx == 0 && dy == 0 && dz == 0) {
+                                rootLog = checkBlock;
+                            } else {
+                                highestLog = checkBlock;
+                                break searchLoop;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (highestLog == null && rootLog != null) {
+                highestLog = rootLog;
+            }
+            if (highestLog != null) {
+                highestLog.getWorld().playEffect(highestLog.getLocation(), Effect.STEP_SOUND, highestLog.getType());
 
                 OfflinePlayer owner = Bukkit.getOfflinePlayer(
                         UUID.fromString(StorageCacheUtils.getUniversalBlock(menu.getUuid(), b.getLocation(), "owner")));
-                if (Slimefun.getProtectionManager().hasPermission(owner, log.getLocation(), Interaction.BREAK_BLOCK)) {
-                    breakLog(log, b, menu, face);
+                if (Slimefun.getProtectionManager()
+                    .hasPermission(owner, highestLog.getLocation(), Interaction.BREAK_BLOCK)) {
+                    breakLog(highestLog, b, menu, face);
                 }
 
                 return false;

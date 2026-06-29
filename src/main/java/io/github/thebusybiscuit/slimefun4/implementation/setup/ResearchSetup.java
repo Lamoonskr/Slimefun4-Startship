@@ -494,7 +494,7 @@ public final class ResearchSetup {
                 38,
                 SlimefunItems.SCROLL_OF_DIMENSIONAL_TELEPOSITION);
         register("special_bows", 143, "Robin Hood", 22, SlimefunItems.EXPLOSIVE_BOW, SlimefunItems.ICY_BOW);
-        register("tome_of_knowledge_sharing", 144, "Sharing with friends", 30, SlimefunItems.TOME_OF_KNOWLEDGE_SHARING);
+        register("tome_of_knowledge_sharing", 144, "Sharing with friends", 1, SlimefunItems.TOME_OF_KNOWLEDGE_SHARING);
         register("flask_of_knowledge", 145, "XP Storage", 13, SlimefunItems.FLASK_OF_KNOWLEDGE);
         register(
                 "hardened_glass",
@@ -951,6 +951,7 @@ public final class ResearchSetup {
                 SlimefunItems.RAINBOW_CHESTPLATE,
                 SlimefunItems.RAINBOW_LEGGINGS,
                 SlimefunItems.RAINBOW_BOOTS);
+        register("wrench", 282, "Let's start modifying", 30, SlimefunItems.WRENCH);
     }
 
     @ParametersAreNonnullByDefault

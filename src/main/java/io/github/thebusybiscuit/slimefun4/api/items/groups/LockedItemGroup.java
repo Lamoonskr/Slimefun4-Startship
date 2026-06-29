@@ -92,10 +92,10 @@ public class LockedItemGroup extends ItemGroup {
 
         for (NamespacedKey key : namespacedKeys) {
             Slimefun.logger()
-                    .log(
-                            Level.INFO,
-                            "Parent \"{0}\" for LockedItemGroup \"{1}\" was not found, probably just disabled.",
-                            new Object[] {key, getKey()});
+                .log(
+                    Level.INFO,
+                    "Parent \"{0}\" for LockedItemGroup \"{1}\" was not found, probably just disabled.",
+                    new Object[] {key, getKey()});
         }
     }
 
@@ -123,8 +123,8 @@ public class LockedItemGroup extends ItemGroup {
     public void addParent(ItemGroup group) {
         if (group == this || group == null) {
             throw new IllegalArgumentException("ItemGroup '"
-                    + item.getItemMeta().getDisplayName()
-                    + "' cannot be a parent of itself or have a 'null' parent.");
+                + item.getItemMeta().getDisplayName()
+                + "' cannot be a parent of itself or have a 'null' parent.");
         }
 
         parents.add(group);
@@ -161,8 +161,8 @@ public class LockedItemGroup extends ItemGroup {
             for (SlimefunItem item : parent.getItems()) {
                 // Check if the Player has researched every item (if the item is enabled)
                 if (!item.isDisabledIn(p.getWorld())
-                        && item.hasResearch()
-                        && !profile.hasUnlocked(item.getResearch())) {
+                    && item.hasResearch()
+                    && !profile.hasUnlocked(item.getResearch())) {
                     return false;
                 }
             }

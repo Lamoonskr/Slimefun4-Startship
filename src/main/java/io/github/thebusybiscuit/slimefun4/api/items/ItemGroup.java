@@ -184,10 +184,10 @@ public class ItemGroup implements Keyed {
         }
 
         if (isRegistered()
-                && !isCrossAddonItemGroup()
-                && !item.getAddon().getName().equals(this.addon.getName())) {
+            && !isCrossAddonItemGroup()
+            && !item.getAddon().getName().equals(this.addon.getName())) {
             item.warn("This item does not belong into ItemGroup " + this + " as that group belongs to "
-                    + this.addon.getName());
+                + this.addon.getName());
         }
 
         items.add(item);
@@ -228,9 +228,9 @@ public class ItemGroup implements Keyed {
             }
 
             meta.setLore(Arrays.asList(
-                    "",
-                    ChatColor.GRAY + "\u21E8 " + ChatColor.GREEN
-                            + Slimefun.getLocalization().getMessage(p, "guide.tooltips.open-itemgroup")));
+                "",
+                ChatColor.GRAY + "\u21E8 " + ChatColor.GREEN
+                    + Slimefun.getLocalization().getMessage(p, "guide.tooltips.open-itemgroup")));
         });
     }
 

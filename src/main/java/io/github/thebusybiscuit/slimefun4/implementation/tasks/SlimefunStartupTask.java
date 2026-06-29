@@ -56,6 +56,7 @@ public class SlimefunStartupTask implements Runnable {
         if (isEnabled("ELEVATOR_PLATE", "GPS_ACTIVATION_DEVICE_SHARED", "GPS_ACTIVATION_DEVICE_PERSONAL")) {
             new TeleporterListener(plugin);
         }
+        new io.github.thebusybiscuit.slimefun4.implementation.listeners.ArmorListener(plugin);
     }
 
     private boolean isEnabled(String... itemIds) {

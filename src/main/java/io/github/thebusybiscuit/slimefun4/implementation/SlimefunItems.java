@@ -710,6 +710,8 @@ public final class SlimefunItems {
             "PICKAXE_OF_VEIN_MINING", Material.DIAMOND_PICKAXE, "&e礦脈鎬", "", "&f這個鎬子將會挖出", "&f整個礦脈的礦物...");
     public static final SlimefunItemStack CLIMBING_PICK = new SlimefunItemStack(
             "CLIMBING_PICK", Material.IRON_PICKAXE, "&b攀岩鎬", "", "&e右鍵 &7攀登垂直牆面", "&f附魔效率之後可加速攀登.", "");
+    public static final SlimefunItemStack WRENCH = new SlimefunItemStack(
+        "WRENCH", Material.IRON_HOE, "&f扳手", "", "&e右鍵 &7快速拆卸 Slimefun 機器與物流", "&eShift + 右鍵 &7編輯盔甲座");
 
     static {
         COBALT_PICKAXE.addUnsafeEnchantment(VersionedEnchantment.UNBREAKING, 10);

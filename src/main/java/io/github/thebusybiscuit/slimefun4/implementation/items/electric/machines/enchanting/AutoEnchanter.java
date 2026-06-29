@@ -166,12 +166,30 @@ public class AutoEnchanter extends AbstractEnchantmentMachine {
     private boolean isEnchantable(@Nullable ItemStack item) {
         // stops endless checks of getByItem for enchanted book stacks.
         if (item != null
-                && item.getType() != Material.ENCHANTED_BOOK
-                && !item.getType().isAir()
-                && !hasIgnoredLore(item)) {
+            && item.getType() != Material.ENCHANTED_BOOK
+            && !item.getType().isAir()
+            && !hasIgnoredLore(item)) {
+
+            if (Bukkit.getPluginManager().isPluginEnabled("MMOItems")
+                && Bukkit.getPluginManager().isPluginEnabled("MythicLib")) {
+                if (isMMOItemsEnchantDisabled(item)) {
+                    return false;
+                }
+            }
+
             SlimefunItem sfItem = SlimefunItem.getByItem(item);
             return sfItem == null || sfItem.isEnchantable();
         } else {
+            return false;
+        }
+    }
+
+    private boolean isMMOItemsEnchantDisabled(ItemStack item) {
+        try {
+            io.lumine.mythic.lib.api.item.NBTItem nbtItem = io.lumine.mythic.lib.api.item.NBTItem.get(item);
+
+            return nbtItem.getBoolean("MMOITEMS_DISABLE_ENCHANTING");
+        } catch (Throwable t) {
             return false;
         }
     }

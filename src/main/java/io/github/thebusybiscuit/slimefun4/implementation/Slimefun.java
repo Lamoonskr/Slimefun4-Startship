@@ -1,8 +1,8 @@
 package io.github.thebusybiscuit.slimefun4.implementation;
 
+import io.github.thebusybiscuit.slimefun4.core.serverpapi.CargoMachineStatusExpansion;
 import city.norain.slimefun4.SlimefunExtended;
 import city.norain.slimefun4.timings.SQLProfiler;
-import city.norain.slimefun4.utils.LangUtil;
 import com.xzavier0722.mc.plugin.slimefun4.chat.PlayerChatCatcher;
 import com.xzavier0722.mc.plugin.slimefun4.storage.migrator.BlockStorageMigrator;
 import com.xzavier0722.mc.plugin.slimefun4.storage.migrator.PlayerProfileMigrator;
@@ -38,6 +38,7 @@ import io.github.thebusybiscuit.slimefun4.core.services.github.GitHubService;
 import io.github.thebusybiscuit.slimefun4.core.services.holograms.HologramsService;
 import io.github.thebusybiscuit.slimefun4.core.services.profiler.SlimefunProfiler;
 import io.github.thebusybiscuit.slimefun4.core.services.sounds.SoundService;
+import io.github.thebusybiscuit.slimefun4.core.networks.cargo.CargoMetrics;
 import io.github.thebusybiscuit.slimefun4.implementation.items.altar.AncientAltar;
 import io.github.thebusybiscuit.slimefun4.implementation.items.altar.AncientPedestal;
 import io.github.thebusybiscuit.slimefun4.implementation.items.backpacks.Cooler;
@@ -59,6 +60,7 @@ import io.github.thebusybiscuit.slimefun4.implementation.listeners.DispenserList
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.ElytraImpactListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.EnhancedFurnaceListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.ExplosionsListener;
+import io.github.thebusybiscuit.slimefun4.implementation.listeners.FurnaceFuelListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.GadgetsListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.GrapplingHookListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.HopperListener;
@@ -77,6 +79,7 @@ import io.github.thebusybiscuit.slimefun4.implementation.listeners.SlimefunBowLi
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.SlimefunGuideListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.SlimefunItemConsumeListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.SlimefunItemHitListener;
+import io.github.thebusybiscuit.slimefun4.implementation.listeners.VersionedMiddleClickListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.SlimefunItemInteractListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.SoulboundListener;
 import io.github.thebusybiscuit.slimefun4.implementation.listeners.TalismanListener;
@@ -200,6 +203,7 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
     private final SlimefunProfiler profiler = new SlimefunProfiler();
     private final SQLProfiler sqlProfiler = new SQLProfiler();
     private final GPSNetwork gpsNetwork = new GPSNetwork(this);
+    private final CargoMetrics cargoMetrics = new CargoMetrics();
 
     // Even more things we need
     private NetworkManager networkManager;
@@ -293,13 +297,6 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
     private void onPluginStart() {
         long timestamp = System.nanoTime();
         Logger logger = getLogger();
-
-        // Check if Paper (<3) is installed
-        if (PaperLib.isPaper()) {
-            logger.log(Level.INFO, "检测到你正在使用 Paper 服务端! 性能优化已应用.");
-        } else {
-            LangUtil.suggestPaper(this);
-        }
 
         // Check if CS-CoreLib is installed (it is no longer needed)
         if (getServer().getPluginManager().getPlugin("CS-CoreLib") != null) {
@@ -441,6 +438,12 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
 
         logger.log(Level.INFO, "正在加载第三方插件支持...");
         integrations.start();
+
+// 物流效率: %networks_cargo% 機器效率: %networks_machine%
+        if (getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            new CargoMachineStatusExpansion().register();
+            logger.log(Level.INFO, "已成功註冊 Slimefun 效能監控 PAPI 變數！");
+        }
 
         gitHubService.start(this);
 
@@ -700,6 +703,7 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
         new EntityInteractionListener(this);
         new MobDropListener(this);
         new VillagerTradingListener(this);
+        new FurnaceFuelListener(this);
         new ElytraImpactListener(this);
         new CraftingTableListener(this);
         new AnvilListener(this);
@@ -715,7 +719,11 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
         new SoulboundListener(this);
         new AutoCrafterListener(this);
         new SlimefunItemHitListener(this);
-        new MiddleClickListener(this);
+        if (SlimefunExtended.getMinecraftVersion().isAtLeast(1, 21, 5)) {
+            new VersionedMiddleClickListener(this);
+        } else {
+            new MiddleClickListener(this);
+        }
         new BeeListener(this);
         new BeeWingsListener(this, (BeeWings) SlimefunItems.BEE_WINGS.getItem());
         new PiglinListener(this);
@@ -949,6 +957,10 @@ public final class Slimefun extends JavaPlugin implements SlimefunAddon, ICompat
         return instance.networkManager;
     }
 
+    public static @Nonnull CargoMetrics getCargoMetrics() {
+        validateInstance();
+        return instance.cargoMetrics;
+    }
     /**
      * This returns the time it took to load Slimefun (given a starting point).
      *

@@ -1,5 +1,5 @@
-name: Bug 反馈
-description: 反馈 Slimefun 4 使用中遇到的问题和 Bug
+name: Bug 回報
+description: 回報 Slimefun 4 使用中遇到的问题和 Bug
 labels:
   - "🐞 Bug"
 
@@ -26,13 +26,13 @@ body:
   - type: dropdown
     id: reproducibility
     attributes:
-       label: 问题复现率
-       description: 选择问题发生的概率
-       options:
-         - 无法复现
-         - 低偶发
-         - 高偶发
-         - 必现
+      label: 问题复现率
+      description: 选择问题发生的概率
+      options:
+        - 无法复现
+        - 低偶发
+        - 高偶发
+        - 必现
     validations:
       required: true
 
@@ -72,7 +72,15 @@ body:
     attributes:
       label: Minecraft 版本
       options:
-        - 1.21.x
+        - 26.2.x
+        - 26.1.x
+        - 1.21.9~1.21.10
+        - 1.21.7~1.21.8
+        - 1.21.6
+        - 1.21.5
+        - 1.21.4
+        - 1.21.2~1.21.3
+        - 1.21~1.21.1
         - 1.20.x
         - 1.19.x
         - 1.18.x

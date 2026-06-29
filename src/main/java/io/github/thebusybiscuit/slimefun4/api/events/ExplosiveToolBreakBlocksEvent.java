@@ -33,7 +33,7 @@ public class ExplosiveToolBreakBlocksEvent extends PlayerEvent implements Cancel
 
     @ParametersAreNonnullByDefault
     public ExplosiveToolBreakBlocksEvent(
-            Player player, Block block, List<Block> blocks, ItemStack item, ExplosiveTool explosiveTool) {
+        Player player, Block block, List<Block> blocks, ItemStack item, ExplosiveTool explosiveTool) {
         super(player);
 
         Validate.notNull(block, "The center block cannot be null!");

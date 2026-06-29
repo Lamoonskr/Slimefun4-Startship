@@ -22,6 +22,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * The {@link CargoNet} is a type of {@link Network} which deals with {@link ItemStack} transportation.
@@ -50,8 +51,8 @@ public class CargoNet extends AbstractItemNetwork implements HologramOwner {
 
     public static @Nullable CargoNet getNetworkFromLocation(@Nonnull Location l) {
         return Slimefun.getNetworkManager()
-                .getNetworkFromLocation(l, CargoNet.class)
-                .orElse(null);
+            .getNetworkFromLocation(l, CargoNet.class)
+            .orElse(null);
     }
 
     public static @Nonnull CargoNet getNetworkFromLocationOrCreate(@Nonnull Location l) {
@@ -88,6 +89,24 @@ public class CargoNet extends AbstractItemNetwork implements HologramOwner {
 
     @Override
     public NetworkComponent classifyLocation(@Nonnull Location l) {
+        int chunkX = l.getBlockX() >> 4;
+        int chunkZ = l.getBlockZ() >> 4;
+
+        if (!l.getWorld().isChunkLoaded(chunkX, chunkZ)) {
+            l.getWorld().getChunkAtAsync(chunkX, chunkZ).thenAccept(chunk -> {
+                Bukkit.getScheduler()
+                    .runTaskLater(
+                        JavaPlugin.getProvidingPlugin(getClass()),
+                        () -> {
+                            if (this.regulator != null) {
+                                Slimefun.getNetworkManager().unregisterNetwork(CargoNet.this);
+                            }
+                        },
+                        20L);
+            });
+            return null;
+        }
+
         var data = StorageCacheUtils.getBlock(l);
 
         if (data == null) {
@@ -136,9 +155,9 @@ public class CargoNet extends AbstractItemNetwork implements HologramOwner {
         if (connectorNodes.isEmpty() && terminusNodes.isEmpty()) {
             updateHologram(b, "&c未找到物流節點 &e0 / 512", blockData::isPendingRemove);
         } else if (getMagnitude() > 512) {
-            updateHologram(b, "&7狀態: &4&l系統過載 &c"+getMagnitude()+" / 512");
+            updateHologram(b, "&7狀態: &4&l系統過載 &c" + getMagnitude() + " / 512");
         } else {
-            updateHologram(b,  "&7狀態: &a&l運行中 &e"+getMagnitude()+" / 512");
+            updateHologram(b, "&7狀態: &a&l運行中 &e" + getMagnitude() + " / 512");
 
             // Skip ticking if the threshold is not reached. The delay is not same as minecraft tick,
             // but it's based on 'custom-ticker-delay' config.
@@ -250,18 +269,18 @@ public class CargoNet extends AbstractItemNetwork implements HologramOwner {
             return -1;
         } else if (!CommonPatterns.NUMERIC.matcher(frequency).matches()) {
             Slimefun.logger()
-                    .log(
-                            Level.SEVERE,
-                            () -> "Failed to parse a Cargo Node Frequency ("
-                                    + node.getWorld().getName()
-                                    + " - "
-                                    + node.getBlockX()
-                                    + ','
-                                    + node.getBlockY()
-                                    + ','
-                                    + node.getBlockZ()
-                                    + "): "
-                                    + frequency);
+                .log(
+                    Level.SEVERE,
+                    () -> "Failed to parse a Cargo Node Frequency ("
+                        + node.getWorld().getName()
+                        + " - "
+                        + node.getBlockX()
+                        + ','
+                        + node.getBlockY()
+                        + ','
+                        + node.getBlockZ()
+                        + "): "
+                        + frequency);
             return -1;
         } else {
             return Integer.parseInt(frequency);

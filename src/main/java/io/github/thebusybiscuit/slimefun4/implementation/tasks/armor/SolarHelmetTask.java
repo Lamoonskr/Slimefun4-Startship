@@ -19,7 +19,19 @@ import org.bukkit.inventory.ItemStack;
  * @author Semisol
  */
 public class SolarHelmetTask extends AbstractArmorTask {
+    private static SolarHelmetTask instance;
 
+    public SolarHelmetTask() {
+        instance = this;
+    }
+
+    public static void checkPlayerInstantly(Player p) {
+        if (instance != null && p.isValid() && !p.isDead()) {
+            PlayerProfile.get(p, profile -> {
+                instance.onPlayerTick(p, profile);
+            });
+        }
+    }
     @Override
     @ParametersAreNonnullByDefault
     protected void onPlayerTick(Player p, PlayerProfile profile) {

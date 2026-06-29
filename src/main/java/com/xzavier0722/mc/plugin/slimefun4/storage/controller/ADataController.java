@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.annotation.OverridingMethodsMustInvokeSuper;
+import lombok.Getter;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * {@link ADataController} 是 Slimefun 数据库控制器的抽象类，
@@ -27,6 +29,7 @@ import javax.annotation.OverridingMethodsMustInvokeSuper;
  * <br/>
  * 该类提供了对数据库的增删查改操作以及异步读写的支持。
  */
+@Slf4j
 public abstract class ADataController {
     private final DataType dataType;
     private final Map<ScopeKey, QueuedWriteTask> scheduledWriteTasks;
@@ -36,22 +39,34 @@ public abstract class ADataController {
     /**
      * 数据库读取调度器
      */
-    private ExecutorService readExecutor;
+    protected ExecutorService readExecutor;
     /**
      * 数据库写入调度器
      */
-    private ExecutorService writeExecutor;
+    protected ExecutorService writeExecutor;
+
+    protected ExecutorService serialWriteExecutor;
+
     /**
      * 数据库回调调度器
      */
-    private ExecutorService callbackExecutor;
+    @Getter
+    protected ExecutorService callbackExecutor;
     /**
      * 标记当前控制器是否已被关闭
      */
     private volatile boolean destroyed = false;
 
+    /**
+     * The logger for this data controller.
+     */
     protected final Logger logger;
 
+    /**
+     * Constructs a new ADataController.
+     *
+     * @param dataType The data type this controller manages
+     */
     protected ADataController(DataType dataType) {
         this.dataType = dataType;
         scheduledWriteTasks = new ConcurrentHashMap<>();
@@ -61,6 +76,10 @@ public abstract class ADataController {
 
     /**
      * 初始化 {@link ADataController}
+     *
+     * @param dataAdapter   The data source adapter
+     * @param maxReadThread Maximum number of read threads
+     * @param maxWriteThread Maximum number of write threads
      */
     @OverridingMethodsMustInvokeSuper
     public void init(IDataSourceAdapter<?> dataAdapter, int maxReadThread, int maxWriteThread) {
@@ -68,31 +87,42 @@ public abstract class ADataController {
         dataAdapter.initStorage(dataType);
         dataAdapter.patch();
         readExecutor = new SlimefunPoolExecutor(
-                "SF-DB-Read-Executor",
-                maxReadThread,
-                maxReadThread,
-                10,
-                TimeUnit.SECONDS,
-                new LinkedBlockingQueue<>(),
-                new DatabaseThreadFactory("SF-DB-Read-Thread #"));
+            "SF-" + dataType.name() + "-Read-Executor",
+            maxReadThread,
+            maxReadThread,
+            10,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),
+            new DatabaseThreadFactory("SF-" + dataType.name() + "-Read-Thread #"));
 
         writeExecutor = new SlimefunPoolExecutor(
-                "SF-DB-Write-Executor",
-                maxWriteThread,
-                maxWriteThread,
+            "SF-" + dataType.name() + "-Write-Executor",
+            Math.max(maxWriteThread - 1, 1),
+            Math.max(maxWriteThread - 1, 1),
+            10,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),
+            new DatabaseThreadFactory("SF-" + dataType.name() + "-Write-Thread #"));
+
+        if (maxWriteThread > 1) {
+            serialWriteExecutor = new SlimefunPoolExecutor(
+                "SF-" + dataType.name() + "-SerialWrite-Executor",
+                1,
+                1,
                 10,
                 TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(),
-                new DatabaseThreadFactory("SF-DB-Write-Thread #"));
+                new DatabaseThreadFactory("SF-" + dataType.name() + "-SerialWrite-Thread #"));
+        }
 
         callbackExecutor = new SlimefunPoolExecutor(
-                "SF-DB-Callback-Executor",
-                1,
-                Runtime.getRuntime().availableProcessors() / 2,
-                10,
-                TimeUnit.SECONDS,
-                new LinkedBlockingQueue<>(),
-                new DatabaseThreadFactory("SF-DB-CB-Thread #"));
+            "SF-" + dataType.name() + "-Callback-Executor",
+            1,
+            Math.max(1, Runtime.getRuntime().availableProcessors() / 2),
+            10,
+            TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(),
+            new DatabaseThreadFactory("SF-" + dataType.name() + "-Callback-Thread #"));
     }
 
     /**
@@ -114,7 +144,7 @@ public abstract class ADataController {
 
             while (pendingTask > 0) {
                 var doneTaskPercent = String.format("%.1f", (totalTask - pendingTask) / totalTask * 100);
-                logger.log(Level.INFO, "數據保存中，請稍候... 剩餘 {0} 個任務 ({1}%)", new Object[] {pendingTask, doneTaskPercent});
+                logger.log(Level.INFO, "数据保存中，请稍候... 剩余 {0} 个任务 ({1}%)", new Object[] {pendingTask, doneTaskPercent});
                 TimeUnit.SECONDS.sleep(1);
                 var currentTask = scheduledWriteTasks.size();
 
@@ -122,7 +152,7 @@ public abstract class ADataController {
                     if (timer.peek() / 1000 > 10) {
                         Slimefun.logger().log(Level.WARNING, "检测到耗时保存任务, 请将下面的线程堆栈 完整 发送给开发者以便定位问题: ");
                         Slimefun.logger()
-                                .log(Level.WARNING, Slimefun.getProfiler().snapshotThreads());
+                            .log(Level.WARNING, Slimefun.getProfiler().snapshotThreads());
                     }
                 } else {
                     timer.reset();
@@ -141,12 +171,12 @@ public abstract class ADataController {
 
     protected void scheduleDeleteTask(ScopeKey scopeKey, RecordKey key, boolean forceScopeKey) {
         scheduleWriteTask(
-                scopeKey,
-                key,
-                () -> {
-                    dataAdapter.deleteData(key);
-                },
-                forceScopeKey);
+            scopeKey,
+            key,
+            () -> {
+                dataAdapter.deleteData(key);
+            },
+            forceScopeKey);
     }
 
     protected void scheduleWriteTask(ScopeKey scopeKey, RecordKey key, RecordSet data, boolean forceScopeKey) {
@@ -155,6 +185,9 @@ public abstract class ADataController {
 
     protected void scheduleWriteTask(ScopeKey scopeKey, RecordKey key, Runnable task, boolean forceScopeKey) {
         lock.lock(scopeKey);
+
+        // log.info("schedule write scope [{}], key [{}]", scopeKey, key);
+
         try {
             var scopeToUse = forceScopeKey ? scopeKey : key;
             var queuedTask = scheduledWriteTasks.get(scopeKey);
@@ -174,13 +207,22 @@ public abstract class ADataController {
 
                 @Override
                 protected void onError(Throwable e) {
-                    Slimefun.logger().log(Level.SEVERE, "Exception thrown while executing write task: ");
-                    e.printStackTrace();
+                    Slimefun.logger()
+                        .log(
+                            Level.SEVERE,
+                            "[" + Thread.currentThread().getName()
+                                + "] Exception thrown while executing write task: ",
+                            e);
                 }
             };
             queuedTask.queue(key, task);
             scheduledWriteTasks.put(scopeToUse, queuedTask);
-            writeExecutor.execute(queuedTask);
+
+            if (serialWriteExecutor != null && key.getScope().isSerial()) {
+                serialWriteExecutor.submit(queuedTask);
+            } else {
+                writeExecutor.submit(queuedTask);
+            }
         } finally {
             lock.unlock(scopeKey);
         }
@@ -207,18 +249,18 @@ public abstract class ADataController {
         if (callback.runOnMainThread()) {
             Slimefun.runSync(cb);
         } else {
-            callbackExecutor.execute(cb);
+            callbackExecutor.submit(cb);
         }
     }
 
     protected void scheduleReadTask(Runnable run) {
         checkDestroy();
-        readExecutor.execute(run);
+        readExecutor.submit(run);
     }
 
     protected void scheduleWriteTask(Runnable run) {
         checkDestroy();
-        writeExecutor.execute(run);
+        writeExecutor.submit(run);
     }
 
     protected List<RecordSet> getData(RecordKey key) {

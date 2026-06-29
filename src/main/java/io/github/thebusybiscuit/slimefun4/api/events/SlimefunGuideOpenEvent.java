@@ -79,7 +79,6 @@ public class SlimefunGuideOpenEvent extends Event implements Cancellable {
     }
 
     @Override
-
     public boolean isCancelled() {
         return cancelled;
     }

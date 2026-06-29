@@ -72,6 +72,7 @@ class CargoNetworkTask implements Runnable {
         List<Map.Entry<Location, Integer>> inputList = new ArrayList<>(inputs.entrySet());
         int size = inputList.size();
         Location regulatorLoc = network.getRegulator();
+        int processedNodes = 0;
 
         int startIndex = PROGRESS_TRACKER.getOrDefault(regulatorLoc, 0);
         if (startIndex >= size) {
@@ -88,6 +89,7 @@ class CargoNetworkTask implements Runnable {
                 Optional<Block> attachedBlock = network.getAttachedBlock(input);
 
                 attachedBlock.ifPresent(block -> routeItems(input, block, entry.getValue(), outputs));
+                processedNodes++;
 
                 timestamp += Slimefun.getProfiler().closeEntry(entry.getKey(), inputNode, nodeTimestamp);
 
@@ -95,14 +97,18 @@ class CargoNetworkTask implements Runnable {
                     PROGRESS_TRACKER.put(regulatorLoc, j + 1);
                     Slimefun.getProfiler()
                         .closeEntry(network.getRegulator(), SlimefunItems.CARGO_MANAGER.getItem(), timestamp);
+                    Slimefun.getCargoMetrics()
+                        .recordRun(System.currentTimeMillis() - startMillis, processedNodes, size, false);
                     return;
                 }
             }
 
             PROGRESS_TRACKER.remove(regulatorLoc);
+            Slimefun.getCargoMetrics().recordRun(System.currentTimeMillis() - startMillis, processedNodes, size, true);
 
         } catch (Exception | LinkageError x) {
             PROGRESS_TRACKER.remove(regulatorLoc);
+            Slimefun.getCargoMetrics().recordRun(System.currentTimeMillis() - startMillis, processedNodes, size, false);
             Slimefun.logger()
                 .log(Level.SEVERE, x, () -> "在運行物流網路時捕獲到異常 @ " + new BlockPosition(network.getRegulator()));
         }
@@ -124,39 +130,48 @@ class CargoNetworkTask implements Runnable {
         } catch (NoSuchMethodError | Exception ignored) {
         }
 
-        if (tps <= 15.0 || avgTickTime >= 50.0) {
+        if (tps <= 16.5 || avgTickTime >= 50.0) {
             return 1L;
-        } else if (tps <= 16.0 || avgTickTime >= 48.0) {
+        } else if (tps <= 17.5 || avgTickTime >= 48.0) {
             return 2L;
-        } else if (tps <= 17.0 || avgTickTime >= 45.0) {
+        } else if (tps <= 18.5 || avgTickTime >= 45.0) {
+            return 3L;
+        } else if (tps <= 19.5 || avgTickTime >= 40.0) {
             return 4L;
-        } else if (tps <= 18.0 || avgTickTime >= 40.0) {
-            return 6L;
-        } else if (tps <= 19.0 || avgTickTime >= 35.0) {
-            return 8L;
         }
-        return 10L;
+        return 12L;
     }
 
     @ParametersAreNonnullByDefault
     private void routeItems(
         Location inputNode, Block inputTarget, int frequency, Map<Integer, List<Location>> outputNodes) {
-        ItemStackAndInteger slot = CargoUtils.withdraw(network, inventories, inputNode.getBlock(), inputTarget);
 
-        if (slot == null) {
-            return;
+        List<ItemStackAndInteger> bouncedItems = new ArrayList<>();
+
+        while (true) {
+            ItemStackAndInteger slot = CargoUtils.withdraw(network, inventories, inputNode.getBlock(), inputTarget);
+
+            if (slot == null) {
+                break;
+            }
+
+            ItemStack stack = slot.getItem();
+            int previousSlot = slot.getInt();
+            List<Location> destinations = outputNodes.get(frequency);
+
+            if (destinations != null) {
+                stack = distributeItem(stack, inputNode, destinations);
+            }
+
+            if (stack != null) {
+                bouncedItems.add(new ItemStackAndInteger(stack, previousSlot));
+            } else {
+                break;
+            }
         }
 
-        ItemStack stack = slot.getItem();
-        int previousSlot = slot.getInt();
-        List<Location> destinations = outputNodes.get(frequency);
-
-        if (destinations != null) {
-            stack = distributeItem(stack, inputNode, destinations);
-        }
-
-        if (stack != null) {
-            insertItem(inputTarget, previousSlot, stack);
+        for (ItemStackAndInteger bounced : bouncedItems) {
+            insertItem(inputTarget, bounced.getInt(), bounced.getItem());
         }
     }
 

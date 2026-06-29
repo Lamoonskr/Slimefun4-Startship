@@ -68,8 +68,8 @@ public class PlayerRightClickEvent extends PlayerEvent {
         blockResult = originalEvent.useInteractedBlock();
 
         if (originalEvent.getItem() == null
-                || originalEvent.getItem().getType() == Material.AIR
-                || originalEvent.getItem().getAmount() == 0) {
+            || originalEvent.getItem().getType() == Material.AIR
+            || originalEvent.getItem().getAmount() == 0) {
             itemStack = Optional.empty();
         } else {
             itemStack = Optional.of(originalEvent.getItem());
@@ -138,7 +138,7 @@ public class PlayerRightClickEvent extends PlayerEvent {
         if (!slimefunBlock.isComputed()) {
             if (clickedBlock.isPresent()) {
                 slimefunBlock.compute(
-                        StorageCacheUtils.getSfItem(clickedBlock.get().getLocation()));
+                    StorageCacheUtils.getSlimefunItem(clickedBlock.get().getLocation()));
             } else {
                 slimefunBlock = TriStateOptional.empty();
             }

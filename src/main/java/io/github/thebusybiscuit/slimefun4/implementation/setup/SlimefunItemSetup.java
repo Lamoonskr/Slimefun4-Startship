@@ -1,6 +1,7 @@
 package io.github.thebusybiscuit.slimefun4.implementation.setup;
 
 import com.xzavier0722.mc.plugin.slimefun4.autocrafter.CrafterSmartPort;
+import io.github.thebusybiscuit.slimefun4.implementation.items.tools.Wrench;
 import io.github.bakedlibs.dough.items.CustomItemStack;
 import io.github.thebusybiscuit.slimefun4.api.MinecraftVersion;
 import io.github.thebusybiscuit.slimefun4.api.SlimefunAddon;
@@ -3397,6 +3398,19 @@ public final class SlimefunItemSetup {
                         })
                 .register(plugin);
 
+        new Wrench(itemGroups.tools, SlimefunItems.WRENCH, RecipeType.ENHANCED_CRAFTING_TABLE, new ItemStack[] {
+            SlimefunItems.ALUMINUM_INGOT,
+            null,
+            SlimefunItems.ALUMINUM_INGOT,
+            null,
+            SlimefunItems.SILVER_INGOT,
+            null,
+            null,
+            SlimefunItems.ALUMINUM_INGOT,
+            null
+        })
+            .register(plugin);
+
         new SoulboundItem(
                         itemGroups.weapons, SlimefunItems.SOULBOUND_SWORD, RecipeType.MAGIC_WORKBENCH, new ItemStack[] {
                             null,
@@ -3945,13 +3959,13 @@ public final class SlimefunItemSetup {
                         RecipeType.MAGIC_WORKBENCH,
                         new ItemStack[] {
                             null,
-                            new ItemStack(Material.FEATHER),
                             null,
-                            new ItemStack(Material.INK_SAC),
-                            SlimefunItems.MAGICAL_BOOK_COVER,
-                            new ItemStack(Material.GLASS_BOTTLE),
                             null,
-                            new ItemStack(Material.WRITABLE_BOOK),
+                            null,
+                            new CustomItemStack(Material.REDSTONE, "&c此物品暫停使用"),
+                            null,
+                            null,
+                            null,
                             null
                         })
                 .register(plugin);

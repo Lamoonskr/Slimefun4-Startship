@@ -18,7 +18,19 @@ import org.bukkit.potion.PotionEffect;
  * @author Semisol
  */
 public class SlimefunArmorTask extends AbstractArmorTask {
+    private static SlimefunArmorTask instance;
 
+    public SlimefunArmorTask() {
+        instance = this;
+    }
+
+    public static void checkPlayerInstantly(Player p) {
+        if (instance != null && p.isValid() && !p.isDead()) {
+            PlayerProfile.get(p, profile -> {
+                instance.onPlayerTick(p, profile);
+            });
+        }
+    }
     @Override
     @ParametersAreNonnullByDefault
     protected void onPlayerTick(Player p, PlayerProfile profile) {

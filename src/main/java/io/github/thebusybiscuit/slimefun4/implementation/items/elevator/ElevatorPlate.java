@@ -5,6 +5,7 @@ import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunBlockData;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
 import io.github.bakedlibs.dough.common.ChatColors;
 import io.github.bakedlibs.dough.items.CustomItemStack;
+import io.github.bakedlibs.dough.protection.Interaction;
 import io.github.thebusybiscuit.slimefun4.api.items.ItemGroup;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItemStack;
 import io.github.thebusybiscuit.slimefun4.api.recipes.RecipeType;
@@ -62,11 +63,11 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
 
     @ParametersAreNonnullByDefault
     public ElevatorPlate(
-            ItemGroup itemGroup,
-            SlimefunItemStack item,
-            RecipeType recipeType,
-            ItemStack[] recipe,
-            ItemStack recipeOutput) {
+        ItemGroup itemGroup,
+        SlimefunItemStack item,
+        RecipeType recipeType,
+        ItemStack[] recipe,
+        ItemStack recipeOutput) {
         super(itemGroup, item, recipeType, recipe, recipeOutput);
 
         addItemHandler(onPlace());
@@ -78,8 +79,7 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
             @Override
             public void onPlayerPlace(BlockPlaceEvent e) {
                 var blockData = StorageCacheUtils.getBlock(e.getBlock().getLocation());
-                blockData.setData(DATA_KEY, ChatColor.WHITE + "樓層 #1");
-                blockData.setData("owner", e.getPlayer().getUniqueId().toString());
+                blockData.setData(DATA_KEY, ChatColor.WHITE + "一樓");
             }
         };
     }
@@ -88,9 +88,15 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
     public @Nonnull BlockUseHandler getItemHandler() {
         return e -> {
             Block b = e.getClickedBlock().get();
+            Player p = e.getPlayer();
 
-            if (e.getPlayer().getUniqueId().toString().equals(StorageCacheUtils.getData(b.getLocation(), "owner"))) {
-                openEditor(e.getPlayer(), b);
+            boolean hasTrust =
+                Slimefun.getProtectionManager().hasPermission(p, b.getLocation(), Interaction.INTERACT_BLOCK);
+
+            if (hasTrust) {
+                openEditor(p, b);
+            } else {
+                Slimefun.getLocalization().sendMessage(p, "inventory.no-access", true);
             }
         };
     }
@@ -119,18 +125,18 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
 
         if (shouldLoad) {
             Slimefun.getDatabaseManager()
-                    .getBlockDataController()
-                    .loadBlockDataAsync(blockDataList, new IAsyncReadCallback<>() {
-                        @Override
-                        public boolean runOnMainThread() {
-                            return true;
-                        }
+                .getBlockDataController()
+                .loadBlockDataAsync(blockDataList, new IAsyncReadCallback<>() {
+                    @Override
+                    public boolean runOnMainThread() {
+                        return true;
+                    }
 
-                        @Override
-                        public void onResult(List<SlimefunBlockData> result) {
-                            action.accept(toFloors(blockDataList));
-                        }
-                    });
+                    @Override
+                    public void onResult(List<SlimefunBlockData> result) {
+                        action.accept(toFloors(blockDataList));
+                    }
+                });
         } else {
             action.accept(toFloors(blockDataList));
         }
@@ -141,9 +147,9 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
         for (var i = 0; i < blockDataList.size(); i++) {
             var blockData = blockDataList.get(i);
             floors.addFirst(new ElevatorFloor(
-                    ChatColors.color(blockData.getData(DATA_KEY)),
-                    i,
-                    blockData.getLocation().getBlock()));
+                ChatColors.color(blockData.getData(DATA_KEY)),
+                i,
+                blockData.getLocation().getBlock()));
         }
         return floors;
     }
@@ -176,37 +182,37 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
             // @formatter:off
             if (floor.getAltitude() == b.getY()) {
                 menu.addItem(
-                        i,
-                        new CustomItemStack(
-                                Material.COMPASS,
-                                ChatColor.GRAY.toString()
-                                        + floor.getNumber()
-                                        + ". "
-                                        + ChatColor.BLACK
-                                        + floor.getName(),
-                                Slimefun.getLocalization().getMessage(p, "machines.ELEVATOR.current-floor")
-                                        + ' '
-                                        + ChatColor.WHITE
-                                        + floor.getName()),
-                        ChestMenuUtils.getEmptyClickHandler());
+                    i,
+                    new CustomItemStack(
+                        Material.COMPASS,
+                        ChatColor.GRAY.toString()
+                            + floor.getNumber()
+                            + ". "
+                            + ChatColor.BLACK
+                            + floor.getName(),
+                        Slimefun.getLocalization().getMessage(p, "machines.ELEVATOR.current-floor")
+                            + ' '
+                            + ChatColor.WHITE
+                            + floor.getName()),
+                    ChestMenuUtils.getEmptyClickHandler());
             } else {
                 menu.addItem(
-                        i,
-                        new CustomItemStack(
-                                Material.PAPER,
-                                ChatColor.GRAY.toString()
-                                        + floor.getNumber()
-                                        + ". "
-                                        + ChatColor.BLACK
-                                        + floor.getName(),
-                                Slimefun.getLocalization().getMessage(p, "machines.ELEVATOR.click-to-teleport")
-                                        + ' '
-                                        + ChatColor.WHITE
-                                        + floor.getName()),
-                        (player, slot, itemStack, clickAction) -> {
-                            teleport(player, floor);
-                            return false;
-                        });
+                    i,
+                    new CustomItemStack(
+                        Material.PAPER,
+                        ChatColor.GRAY.toString()
+                            + floor.getNumber()
+                            + ". "
+                            + ChatColor.BLACK
+                            + floor.getName(),
+                        Slimefun.getLocalization().getMessage(p, "machines.ELEVATOR.click-to-teleport")
+                            + ' '
+                            + ChatColor.WHITE
+                            + floor.getName()),
+                    (player, slot, itemStack, clickAction) -> {
+                        teleport(player, floor);
+                        return false;
+                    });
             }
             // @formatter:on
         }
@@ -217,10 +223,10 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
         for (int i = GUI_SIZE; i < GUI_SIZE + 9; i++) {
             if (i == GUI_SIZE + 2 && pages > 1 && page != 1) {
                 menu.addItem(
-                        i, ChestMenuUtils.getPreviousButton(p, page, pages), (player, i1, itemStack, clickAction) -> {
-                            openFloorSelector(b, floors, p, page - 1);
-                            return false;
-                        });
+                    i, ChestMenuUtils.getPreviousButton(p, page, pages), (player, i1, itemStack, clickAction) -> {
+                        openFloorSelector(b, floors, p, page - 1);
+                        return false;
+                    });
             } else if (i == GUI_SIZE + 6 && pages > 1 && page != pages) {
                 menu.addItem(i, ChestMenuUtils.getNextButton(p, page, pages), (player, i1, itemStack, clickAction) -> {
                     openFloorSelector(b, floors, p, page + 1);
@@ -239,20 +245,14 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
         Slimefun.runSync(() -> {
             users.add(player.getUniqueId());
 
-            float yaw = player.getEyeLocation().getYaw() + 180;
-
-            if (yaw > 180) {
-                yaw = -180 + (yaw - 180);
-            }
-
             Location loc = floor.getLocation();
             Location destination = new Location(
-                    player.getWorld(),
-                    loc.getX() + 0.5,
-                    loc.getY() + 0.4,
-                    loc.getZ() + 0.5,
-                    yaw,
-                    player.getEyeLocation().getPitch());
+                player.getWorld(),
+                loc.getX() + 0.5,
+                loc.getY() + 0.4,
+                loc.getZ() + 0.5,
+                player.getEyeLocation().getYaw(),
+                player.getEyeLocation().getPitch());
 
             PaperLib.teleportAsync(player, destination).thenAccept(teleported -> {
                 if (teleported.booleanValue()) {
@@ -264,15 +264,15 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
 
     @ParametersAreNonnullByDefault
     public void openEditor(Player p, Block b) {
-        ChestMenu menu = new ChestMenu("電梯板設定");
+        ChestMenu menu = new ChestMenu(Slimefun.getLocalization().getMessage(p, "machines.ELEVATOR.editor-title"));
 
         menu.addItem(
-                4,
-                new CustomItemStack(
-                        Material.NAME_TAG,
-                        "&7樓層名稱 &e(點我編輯)",
-                        "",
-                        ChatColor.WHITE + ChatColors.color(StorageCacheUtils.getData(b.getLocation(), DATA_KEY))));
+            4,
+            new CustomItemStack(
+                Material.NAME_TAG,
+                "&7樓層名稱 &e(點擊編輯)",
+                "",
+                ChatColor.WHITE + ChatColors.color(StorageCacheUtils.getData(b.getLocation(), DATA_KEY))));
         menu.addMenuClickHandler(4, (pl, slot, item, action) -> {
             pl.closeInventory();
             pl.sendMessage("");
@@ -284,7 +284,7 @@ public class ElevatorPlate extends SimpleSlimefunItem<BlockUseHandler> {
 
                 pl.sendMessage("");
                 Slimefun.getLocalization()
-                        .sendMessage(p, "machines.ELEVATOR.named", msg -> msg.replace("%floor%", message));
+                    .sendMessage(p, "machines.ELEVATOR.named", msg -> msg.replace("%floor%", message));
                 pl.sendMessage("");
 
                 openEditor(pl, b);

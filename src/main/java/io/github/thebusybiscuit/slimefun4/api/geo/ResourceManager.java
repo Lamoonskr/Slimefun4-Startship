@@ -76,7 +76,7 @@ public class ResourceManager {
         // Resources may only be registered once
         if (Slimefun.getRegistry().getGEOResources().containsKey(resource.getKey())) {
             throw new IllegalArgumentException(
-                    "GEO-Resource \"" + resource.getKey() + "\" has already been registered!");
+                "GEO-Resource \"" + resource.getKey() + "\" has already been registered!");
         }
 
         String key = resource.getKey().getNamespace() + '.' + resource.getKey().getKey();
@@ -169,13 +169,11 @@ public class ResourceManager {
 
         String key = resource.getKey().toString().replace(':', '-');
         Slimefun.getDatabaseManager()
-                .getBlockDataController()
-                .getChunkDataAsync(world.getChunkAt(x, z), new IAsyncReadCallback<>() {
-                    @Override
-                    public void onResult(SlimefunChunkData result) {
-                        result.setData(key, String.valueOf(value));
-                    }
-                });
+            .getBlockDataController()
+            .getChunkDataAsync(world.getChunkAt(x, z))
+            // fix issue 1147 : when chunkdata is loaded, this cf method will return completedFuture and data will
+            // be updated at current thread to avoid async readwrite on supply numbers
+            .thenAccept(result -> result.setData(key, String.valueOf(value)));
     }
 
     /**
@@ -219,8 +217,8 @@ public class ResourceManager {
 
             if (max <= 0) {
                 throw new IllegalStateException("GEO Resource \""
-                        + resource.getKey()
-                        + "\" was misconfigured! getMaxDeviation() must return a value higher than zero!");
+                    + resource.getKey()
+                    + "\" was misconfigured! getMaxDeviation() must return a value higher than zero!");
             }
 
             value += ThreadLocalRandom.current().nextInt(max);
@@ -253,7 +251,7 @@ public class ResourceManager {
     public void scan(@Nonnull Player p, @Nonnull Block block, int page) {
         if (Slimefun.getGPSNetwork().getNetworkComplexity(p.getUniqueId()) < 600) {
             Slimefun.getLocalization()
-                    .sendMessages(p, "gps.insufficient-complexity", true, msg -> msg.replace("%complexity%", "600"));
+                .sendMessages(p, "gps.insufficient-complexity", true, msg -> msg.replace("%complexity%", "600"));
             return;
         }
 
@@ -268,19 +266,19 @@ public class ResourceManager {
         }
 
         menu.addItem(
-                4,
-                new CustomItemStack(
-                        HeadTexture.MINECRAFT_CHUNK.getAsItemStack(),
-                        ChatColor.YELLOW + Slimefun.getLocalization().getResourceString(p, "tooltips.chunk"),
-                        "",
-                        "&8\u21E8 &7"
-                                + Slimefun.getLocalization().getResourceString(p, "tooltips.world")
-                                + ": "
-                                + block.getWorld().getName(),
-                        "&8\u21E8 &7X: " + x + " Z: " + z),
-                ChestMenuUtils.getEmptyClickHandler());
+            4,
+            new CustomItemStack(
+                HeadTexture.MINECRAFT_CHUNK.getAsItemStack(),
+                ChatColor.YELLOW + Slimefun.getLocalization().getResourceString(p, "tooltips.chunk"),
+                "",
+                "&8\u21E8 &7"
+                    + Slimefun.getLocalization().getResourceString(p, "tooltips.world")
+                    + ": "
+                    + block.getWorld().getName(),
+                "&8\u21E8 &7X: " + x + " Z: " + z),
+            ChestMenuUtils.getEmptyClickHandler());
         List<GEOResource> resources =
-                new ArrayList<>(Slimefun.getRegistry().getGEOResources().values());
+            new ArrayList<>(Slimefun.getRegistry().getGEOResources().values());
         resources.sort(Comparator.comparing(a -> a.getName(p).toLowerCase(Locale.ROOT)));
 
         int index = 10;
@@ -299,10 +297,10 @@ public class ResourceManager {
             GEOResource resource = resources.get(i);
             int supplies = supplyMap.get(resource);
             String suffix = Slimefun.getLocalization()
-                    .getResourceString(p, ChatUtils.checkPlurality("tooltips.unit", supplies));
+                .getResourceString(p, ChatUtils.checkPlurality("tooltips.unit", supplies));
 
             ItemStack item = new CustomItemStack(
-                    resource.getItem(), "&f" + resource.getName(p), "&8\u21E8 &e" + supplies + ' ' + suffix);
+                resource.getItem(), "&f" + resource.getName(p), "&8\u21E8 &e" + supplies + ' ' + suffix);
 
             if (supplies > 1) {
                 item.setAmount(Math.min(supplies, item.getMaxStackSize()));

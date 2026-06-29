@@ -173,8 +173,8 @@ public class Waypoint {
 
         Waypoint waypoint = (Waypoint) obj;
         return this.ownerId.equals(waypoint.getOwnerId())
-                && id.equals(waypoint.getId())
-                && location.equals(waypoint.getLocation())
-                && name.equals(waypoint.getName());
+            && id.equals(waypoint.getId())
+            && location.equals(waypoint.getLocation())
+            && name.equals(waypoint.getName());
     }
 }

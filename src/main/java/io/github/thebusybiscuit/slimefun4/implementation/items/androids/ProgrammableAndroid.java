@@ -8,7 +8,6 @@ import com.xzavier0722.mc.plugin.slimefun4.storage.controller.SlimefunUniversalD
 import com.xzavier0722.mc.plugin.slimefun4.storage.controller.attributes.UniversalBlock;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.LocationUtils;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.StorageCacheUtils;
-import io.github.bakedlibs.dough.blocks.BlockPosition;
 import io.github.bakedlibs.dough.chat.ChatInput;
 import io.github.bakedlibs.dough.common.ChatColors;
 import io.github.bakedlibs.dough.common.CommonPatterns;
@@ -72,10 +71,10 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 public class ProgrammableAndroid extends SlimefunItem
-        implements InventoryBlock, RecipeDisplayItem, NotDiagonallyRotatable, UniversalBlock {
+    implements InventoryBlock, RecipeDisplayItem, NotDiagonallyRotatable, UniversalBlock {
 
     private static final List<BlockFace> POSSIBLE_ROTATIONS =
-            Arrays.asList(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST);
+        Arrays.asList(BlockFace.NORTH, BlockFace.EAST, BlockFace.SOUTH, BlockFace.WEST);
     private static final int[] BORDER = {
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 18, 24, 26, 27, 33, 35, 36, 42, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53
     };
@@ -89,14 +88,14 @@ public class ProgrammableAndroid extends SlimefunItem
 
     @ParametersAreNonnullByDefault
     public ProgrammableAndroid(
-            ItemGroup itemGroup, int tier, SlimefunItemStack item, RecipeType recipeType, ItemStack[] recipe) {
+        ItemGroup itemGroup, int tier, SlimefunItemStack item, RecipeType recipeType, ItemStack[] recipe) {
         super(itemGroup, item, recipeType, recipe);
 
         this.tier = tier;
         texture = item.getSkullTexture().orElse(null);
         registerDefaultFuelTypes();
 
-        new UniversalMenuPreset(getId(), "編程機器人") {
+        new UniversalMenuPreset(getId(), "可编程式机器人") {
 
             @Override
             public void init() {
@@ -108,9 +107,9 @@ public class ProgrammableAndroid extends SlimefunItem
                 var uniData = StorageCacheUtils.getUniversalBlock(b);
 
                 Objects.requireNonNull(
-                        uniData,
-                        "Unable to get android's universal data at " + LocationUtils.locationToString(b.getLocation())
-                                + "!");
+                    uniData,
+                    "Unable to get android's universal data at " + LocationUtils.locationToString(b.getLocation())
+                        + "!");
 
                 UUID owner = UUID.fromString(uniData.getData("owner"));
 
@@ -129,7 +128,7 @@ public class ProgrammableAndroid extends SlimefunItem
                 var uniData = StorageCacheUtils.getUniversalBlock(menu.getUuid());
 
                 menu.replaceExistingItem(
-                        15, new CustomItemStack(HeadTexture.SCRIPT_START.getAsItemStack(), "&a開始/繼續"));
+                    15, new CustomItemStack(HeadTexture.SCRIPT_START.getAsItemStack(), "&a启动/继续运行"));
                 menu.addMenuClickHandler(15, (p, slot, item, action) -> {
                     Slimefun.getLocalization().sendMessage(p, "android.started", true);
                     uniData.setData("paused", "false");
@@ -137,7 +136,7 @@ public class ProgrammableAndroid extends SlimefunItem
                     return false;
                 });
 
-                menu.replaceExistingItem(17, new CustomItemStack(HeadTexture.SCRIPT_PAUSE.getAsItemStack(), "&4暫停"));
+                menu.replaceExistingItem(17, new CustomItemStack(HeadTexture.SCRIPT_PAUSE.getAsItemStack(), "&4暂停运行"));
                 menu.addMenuClickHandler(17, (p, slot, item, action) -> {
                     uniData.setData("paused", "true");
                     Slimefun.getLocalization().sendMessage(p, "android.stopped", true);
@@ -145,9 +144,9 @@ public class ProgrammableAndroid extends SlimefunItem
                 });
 
                 menu.replaceExistingItem(
-                        16,
-                        new CustomItemStack(
-                                HeadTexture.ENERGY_REGULATOR.getAsItemStack(), "&b記憶核心", "", "&8\u21E8 &7開啟程式編輯器"));
+                    16,
+                    new CustomItemStack(
+                        HeadTexture.ENERGY_REGULATOR.getAsItemStack(), "&b内存核心", "", "&8\u21E8 &7单击打开脚本编辑器"));
                 menu.addMenuClickHandler(16, (p, slot, item, action) -> {
                     uniData.setData("paused", "true");
                     Slimefun.getLocalization().sendMessage(p, "android.stopped", true);
@@ -156,12 +155,12 @@ public class ProgrammableAndroid extends SlimefunItem
                 });
 
                 menu.replaceExistingItem(
-                        25,
-                        new CustomItemStack(
-                                HeadTexture.MOTOR.getAsItemStack(),
-                                Slimefun.getLocalization().getMessage("android.access-manager.title"),
-                                "",
-                                Slimefun.getLocalization().getMessage("android.access-manager.subtitle")));
+                    25,
+                    new CustomItemStack(
+                        HeadTexture.MOTOR.getAsItemStack(),
+                        Slimefun.getLocalization().getMessage("android.access-manager.title"),
+                        "",
+                        Slimefun.getLocalization().getMessage("android.access-manager.subtitle")));
                 menu.addMenuClickHandler(25, (p, slot, item, action) -> {
                     uniData.setData("paused", "true");
                     Slimefun.getLocalization().sendMessage(p, "android.stopped", true);
@@ -195,7 +194,7 @@ public class ProgrammableAndroid extends SlimefunItem
                 universalData.setData("index", String.valueOf(0));
                 universalData.setData("fuel", String.valueOf(0));
                 universalData.setData(
-                        "rotation", p.getFacing().getOppositeFace().toString());
+                    "rotation", p.getFacing().getOppositeFace().toString());
                 universalData.setData("paused", String.valueOf(true));
 
                 b.setBlockData(Material.PLAYER_HEAD.createBlockData(data -> {
@@ -220,7 +219,7 @@ public class ProgrammableAndroid extends SlimefunItem
                 var uniData = StorageCacheUtils.getUniversalBlock(b);
 
                 if (!e.getPlayer().hasPermission("slimefun.android.bypass")
-                        && !e.getPlayer().getUniqueId().toString().equals(uniData.getData("owner"))) {
+                    && !e.getPlayer().getUniqueId().toString().equals(uniData.getData("owner"))) {
                     // The Player is not allowed to break this android
                     e.setCancelled(true);
                     return;
@@ -256,7 +255,7 @@ public class ProgrammableAndroid extends SlimefunItem
             case 2 -> AndroidFuelSource.LIQUID;
             case 3 -> AndroidFuelSource.NUCLEAR;
             default -> throw new IllegalStateException(
-                    "Cannot convert the following Android tier to a fuel type: " + getTier());
+                "Cannot convert the following Android tier to a fuel type: " + getTier());
         };
     }
 
@@ -283,16 +282,16 @@ public class ProgrammableAndroid extends SlimefunItem
     @ParametersAreNonnullByDefault
     public void openScript(Player p, SlimefunUniversalBlockData uniData, String sourceCode) {
         ChestMenu menu =
-                new ChestMenu(ChatColor.DARK_AQUA + Slimefun.getLocalization().getMessage(p, "android.scripts.editor"));
+            new ChestMenu(ChatColor.DARK_AQUA + Slimefun.getLocalization().getMessage(p, "android.scripts.editor"));
         menu.setEmptySlotsClickable(false);
 
         menu.addItem(
-                0,
-                new CustomItemStack(
-                        Instruction.START.getItem(),
-                        Slimefun.getLocalization().getMessage(p, "android.scripts.instructions.START"),
-                        "",
-                        "&7\u21E8 &e左鍵 &7回到機器人主介面"));
+            0,
+            new CustomItemStack(
+                Instruction.START.getItem(),
+                Slimefun.getLocalization().getMessage(p, "android.scripts.instructions.START"),
+                "",
+                "&7\u21E8 &e左键 &7返回机器人的控制面板"));
         menu.addMenuClickHandler(0, (pl, slot, item, action) -> {
             UniversalMenu inv = uniData.getMenu();
             // Fixes #2937
@@ -322,12 +321,12 @@ public class ProgrammableAndroid extends SlimefunItem
 
                 int slot = i + (hasFreeSlot ? 1 : 0);
                 menu.addItem(
-                        slot,
-                        new CustomItemStack(
-                                Instruction.REPEAT.getItem(),
-                                Slimefun.getLocalization().getMessage(p, "android.scripts.instructions.REPEAT"),
-                                "",
-                                "&7\u21E8 &e左鍵 &7回到機器人主介面"));
+                    slot,
+                    new CustomItemStack(
+                        Instruction.REPEAT.getItem(),
+                        Slimefun.getLocalization().getMessage(p, "android.scripts.instructions.REPEAT"),
+                        "",
+                        "&7\u21E8 &e左键 &7返回机器人的控制面板"));
                 menu.addMenuClickHandler(slot, (pl, s, item, action) -> {
                     UniversalMenu inv = uniData.getMenu();
                     // Fixes #2937
@@ -343,29 +342,29 @@ public class ProgrammableAndroid extends SlimefunItem
 
                 if (instruction == null) {
                     Slimefun.instance()
-                            .getLogger()
-                            .log(
-                                    Level.WARNING,
-                                    "Failed to parse Android instruction: {0}, maybe your server is out of date?",
-                                    script[i]);
+                        .getLogger()
+                        .log(
+                            Level.WARNING,
+                            "Failed to parse Android instruction: {0}, maybe your server is out of date?",
+                            script[i]);
                     return;
                 }
 
                 ItemStack stack = instruction.getItem();
                 menu.addItem(
-                        i,
-                        new CustomItemStack(
-                                stack,
-                                Slimefun.getLocalization()
-                                        .getMessage(
-                                                p,
-                                                "android.scripts.instructions."
-                                                        + Instruction.valueOf(script[i])
-                                                                .name()),
-                                "",
-                                "&7\u21E8 &e左鍵 &7編輯程式",
-                                "&7\u21E8 &e右鍵 &7刪除",
-                                "&7\u21E8 &eShift + 右鍵 &7複製指令"));
+                    i,
+                    new CustomItemStack(
+                        stack,
+                        Slimefun.getLocalization()
+                            .getMessage(
+                                p,
+                                "android.scripts.instructions."
+                                    + Instruction.valueOf(script[i])
+                                    .name()),
+                        "",
+                        "&7\u21E8 &e左键 &7编辑",
+                        "&7\u21E8 &e右键 &7删除",
+                        "&7\u21E8 &eShift + 右键 &7复制"));
                 menu.addMenuClickHandler(i, (pl, slot, item, action) -> {
                     if (action.isRightClicked() && action.isShiftClicked()) {
                         if (script.length == 54) {
@@ -447,7 +446,7 @@ public class ProgrammableAndroid extends SlimefunItem
     }
 
     protected void openScriptDownloader(Player p, SlimefunUniversalBlockData uniData, int page) {
-        ChestMenu menu = new ChestMenu("雲端程式庫");
+        ChestMenu menu = new ChestMenu("机器人脚本");
 
         menu.setEmptySlotsClickable(false);
         menu.addMenuOpeningHandler(SoundEffect.PROGRAMMABLE_ANDROID_SCRIPT_DOWNLOAD_SOUND::playFor);
@@ -473,9 +472,9 @@ public class ProgrammableAndroid extends SlimefunItem
         });
 
         menu.addItem(
-                48,
-                new CustomItemStack(
-                        HeadTexture.SCRIPT_UP.getAsItemStack(), "&e上傳程式", "", "&6點我 &7上傳目前的程式到伺服器", "&7無法刪除只能覆蓋"));
+            48,
+            new CustomItemStack(
+                HeadTexture.SCRIPT_UP.getAsItemStack(), "&e上传脚本", "", "&6单击 &7将你正在用的脚本", "&7上传到服务器"));
         menu.addMenuClickHandler(48, (pl, slot, item, action) -> {
             uploadScript(pl, uniData, page);
             return false;
@@ -493,7 +492,7 @@ public class ProgrammableAndroid extends SlimefunItem
             return false;
         });
 
-        menu.addItem(53, new CustomItemStack(HeadTexture.SCRIPT_LEFT.getAsItemStack(), "&6> 返回", "", "&7回到機器人主介面"));
+        menu.addItem(53, new CustomItemStack(HeadTexture.SCRIPT_LEFT.getAsItemStack(), "&6> 返回", "", "&7返回机器人控制面板"));
         menu.addMenuClickHandler(53, (pl, slot, item, action) -> {
             openScriptEditor(pl, uniData);
             return false;
@@ -527,10 +526,10 @@ public class ProgrammableAndroid extends SlimefunItem
                         }
                     } catch (Exception x) {
                         Slimefun.logger()
-                                .log(
-                                        Level.SEVERE,
-                                        "An Exception was thrown when a User tried to download a Script!",
-                                        x);
+                            .log(
+                                Level.SEVERE,
+                                "An Exception was thrown when a User tried to download a Script!",
+                                x);
                     }
 
                     return false;
@@ -572,10 +571,10 @@ public class ProgrammableAndroid extends SlimefunItem
 
     public void openScriptEditor(Player p, SlimefunUniversalBlockData uniData) {
         ChestMenu menu =
-                new ChestMenu(ChatColor.DARK_AQUA + Slimefun.getLocalization().getMessage(p, "android.scripts.editor"));
+            new ChestMenu(ChatColor.DARK_AQUA + Slimefun.getLocalization().getMessage(p, "android.scripts.editor"));
         menu.setEmptySlotsClickable(false);
 
-        menu.addItem(1, new CustomItemStack(HeadTexture.SCRIPT_FORWARD.getAsItemStack(), "&2> 編輯程式", "", "&a編輯目前的程式"));
+        menu.addItem(1, new CustomItemStack(HeadTexture.SCRIPT_FORWARD.getAsItemStack(), "&2> 编辑脚本", "", "&a修改你现有的脚本"));
         menu.addMenuClickHandler(1, (pl, slot, item, action) -> {
             String script = getScript(uniData);
             if (CommonPatterns.DASH.split(script).length <= MAX_SCRIPT_LENGTH) {
@@ -588,28 +587,28 @@ public class ProgrammableAndroid extends SlimefunItem
         });
 
         menu.addItem(
-                3,
-                new CustomItemStack(
-                        HeadTexture.SCRIPT_NEW.getAsItemStack(), "&4> 創建新的程式", "", "&c刪除目前的程式", "&c創建新的空白程式"));
+            3,
+            new CustomItemStack(
+                HeadTexture.SCRIPT_NEW.getAsItemStack(), "&4> 创建新脚本", "", "&c删除你正在使用的脚本", "&c并创建一个全新的空白脚本"));
         menu.addMenuClickHandler(3, (pl, slot, item, action) -> {
             openScript(pl, uniData, DEFAULT_SCRIPT);
             return false;
         });
 
         menu.addItem(
-                5,
-                new CustomItemStack(
-                        HeadTexture.SCRIPT_DOWN.getAsItemStack(),
-                        "&6> 下載程式",
-                        "",
-                        "&e從伺服器下載程式",
-                        "&e你可以編輯或直接使用它"));
+            5,
+            new CustomItemStack(
+                HeadTexture.SCRIPT_DOWN.getAsItemStack(),
+                "&6> 下载脚本",
+                "",
+                "&e从服务器中下载其他玩家上传的脚本",
+                "&e可以即下即用, 或者修改之后再使用"));
         menu.addMenuClickHandler(5, (pl, slot, item, action) -> {
             openScriptDownloader(pl, uniData, 1);
             return false;
         });
 
-        menu.addItem(8, new CustomItemStack(HeadTexture.SCRIPT_LEFT.getAsItemStack(), "&6> 返回", "", "&7回到機器人主介面"));
+        menu.addItem(8, new CustomItemStack(HeadTexture.SCRIPT_LEFT.getAsItemStack(), "&6> 返回", "", "&7返回机器人控制面板"));
         menu.addMenuClickHandler(8, (pl, slot, item, action) -> {
             UniversalMenu inv = uniData.getMenu();
             // Fixes #2937
@@ -643,34 +642,34 @@ public class ProgrammableAndroid extends SlimefunItem
 
     protected void editInstruction(Player p, SlimefunUniversalBlockData uniData, String[] script, int index) {
         ChestMenu menu =
-                new ChestMenu(ChatColor.DARK_AQUA + Slimefun.getLocalization().getMessage(p, "android.scripts.editor"));
+            new ChestMenu(ChatColor.DARK_AQUA + Slimefun.getLocalization().getMessage(p, "android.scripts.editor"));
         ChestMenuUtils.drawBackground(menu, 0, 1, 2, 3, 4, 5, 6, 7, 8);
 
         menu.setEmptySlotsClickable(false);
         menu.addItem(
-                9,
-                new CustomItemStack(HeadTexture.SCRIPT_PAUSE.getAsItemStack(), "&f甚麼都不做"),
-                (pl, slot, item, action) -> {
-                    String code = deleteInstruction(script, index);
-                    setScript(uniData, code);
-                    openScript(p, uniData, code);
-                    return false;
-                });
+            9,
+            new CustomItemStack(HeadTexture.SCRIPT_PAUSE.getAsItemStack(), "&f什么也不做"),
+            (pl, slot, item, action) -> {
+                String code = deleteInstruction(script, index);
+                setScript(uniData, code);
+                openScript(p, uniData, code);
+                return false;
+            });
 
         int i = 10;
         for (Instruction instruction : getValidScriptInstructions()) {
             menu.addItem(
-                    i,
-                    new CustomItemStack(
-                            instruction.getItem(),
-                            Slimefun.getLocalization()
-                                    .getMessage(p, "android.scripts.instructions." + instruction.name())),
-                    (pl, slot, item, action) -> {
-                        String code = addInstruction(script, index, instruction);
-                        setScript(uniData, code);
-                        openScript(p, uniData, code);
-                        return false;
-                    });
+                i,
+                new CustomItemStack(
+                    instruction.getItem(),
+                    Slimefun.getLocalization()
+                        .getMessage(p, "android.scripts.instructions." + instruction.name())),
+                (pl, slot, item, action) -> {
+                    String code = addInstruction(script, index, instruction);
+                    setScript(uniData, code);
+                    openScript(p, uniData, code);
+                    return false;
+                });
 
             i++;
         }
@@ -691,8 +690,8 @@ public class ProgrammableAndroid extends SlimefunItem
         Validate.isTrue(script.startsWith(Instruction.START.name() + '-'), "A script must begin with a 'START' token.");
         Validate.isTrue(script.endsWith('-' + Instruction.REPEAT.name()), "A script must end with a 'REPEAT' token.");
         Validate.isTrue(
-                CommonPatterns.DASH.split(script).length <= MAX_SCRIPT_LENGTH,
-                "Scripts may not have more than " + MAX_SCRIPT_LENGTH + " segments");
+            CommonPatterns.DASH.split(script).length <= MAX_SCRIPT_LENGTH,
+            "Scripts may not have more than " + MAX_SCRIPT_LENGTH + " segments");
 
         ubd.setData("script", script);
     }
@@ -752,7 +751,7 @@ public class ProgrammableAndroid extends SlimefunItem
             ItemStack item = fuel.getInput().clone();
             ItemMeta im = item.getItemMeta();
             List<String> lore = new ArrayList<>();
-            lore.add(ChatColors.color("&8\u21E8 &7可持續 " + NumberUtils.getTimeLeft(fuel.getTicks() / 2)));
+            lore.add(ChatColors.color("&8\u21E8 &7剩余 " + NumberUtils.getTimeLeft(fuel.getTicks() / 2)));
             im.setLore(lore);
             item.setItemMeta(im);
             list.add(item);
@@ -804,10 +803,10 @@ public class ProgrammableAndroid extends SlimefunItem
 
                 if (instruction == null) {
                     Slimefun.logger()
-                            .log(
-                                    Level.WARNING,
-                                    "Failed to parse Android instruction: {0}, maybe your server is out of date?",
-                                    script[index]);
+                        .log(
+                            Level.WARNING,
+                            "Failed to parse Android instruction: {0}, maybe your server is out of date?",
+                            script[index]);
                     return;
                 }
 
@@ -822,7 +821,7 @@ public class ProgrammableAndroid extends SlimefunItem
 
     @ParametersAreNonnullByDefault
     private void executeInstruction(
-            Instruction instruction, Block b, UniversalMenu inv, SlimefunUniversalData data, int index) {
+        Instruction instruction, Block b, UniversalMenu inv, SlimefunUniversalData data, int index) {
         if ("true".equals(data.getData("paused"))) {
             return;
         }
@@ -878,7 +877,7 @@ public class ProgrammableAndroid extends SlimefunItem
 
     protected void depositItems(UniversalMenu menu, Block facedBlock) {
         if (facedBlock.getType() == Material.DISPENSER
-                && StorageCacheUtils.isBlock(facedBlock.getLocation(), "ANDROID_INTERFACE_ITEMS")) {
+            && StorageCacheUtils.isBlock(facedBlock.getLocation(), "ANDROID_INTERFACE_ITEMS")) {
             BlockState state = PaperLib.getBlockState(facedBlock, false).getState();
 
             if (state instanceof Dispenser dispenser) {
@@ -887,7 +886,7 @@ public class ProgrammableAndroid extends SlimefunItem
 
                     if (stack != null) {
                         Optional<ItemStack> optional = dispenser.getInventory().addItem(stack).values().stream()
-                                .findFirst();
+                            .findFirst();
 
                         if (optional.isPresent()) {
                             menu.replaceExistingItem(slot, optional.get());
@@ -902,7 +901,7 @@ public class ProgrammableAndroid extends SlimefunItem
 
     protected void refuel(UniversalMenu menu, Block facedBlock) {
         if (facedBlock.getType() == Material.DISPENSER
-                && StorageCacheUtils.isBlock(facedBlock.getLocation(), "ANDROID_INTERFACE_FUEL")) {
+            && StorageCacheUtils.isBlock(facedBlock.getLocation(), "ANDROID_INTERFACE_FUEL")) {
             BlockState state = PaperLib.getBlockState(facedBlock, false).getState();
 
             if (state instanceof Dispenser dispenser) {
@@ -918,7 +917,7 @@ public class ProgrammableAndroid extends SlimefunItem
     }
 
     private boolean insertFuel(
-            UniversalMenu menu, Inventory dispenser, int slot, ItemStack currentFuel, ItemStack newFuel) {
+        UniversalMenu menu, Inventory dispenser, int slot, ItemStack currentFuel, ItemStack newFuel) {
         if (currentFuel == null) {
             menu.replaceExistingItem(43, newFuel);
             dispenser.setItem(slot, null);
@@ -973,7 +972,7 @@ public class ProgrammableAndroid extends SlimefunItem
 
                 @Override
                 public boolean onClick(
-                        InventoryClickEvent e, Player p, int slot, ItemStack cursor, ClickAction action) {
+                    InventoryClickEvent e, Player p, int slot, ItemStack cursor, ClickAction action) {
                     return cursor == null || cursor.getType() == null || cursor.getType() == Material.AIR;
                 }
             });
@@ -987,7 +986,7 @@ public class ProgrammableAndroid extends SlimefunItem
         Validate.notNull(b, "The Block cannot be null.");
 
         Optional<UUID> uuid =
-                TaskUtil.runSyncMethod(() -> Slimefun.getBlockDataService().getUniversalDataUUID(b));
+            TaskUtil.runSyncMethod(() -> Slimefun.getBlockDataService().getUniversalDataUUID(b));
 
         if (uuid.isEmpty()) {
             throw new IllegalStateException("Android missing uuid");
@@ -1008,7 +1007,7 @@ public class ProgrammableAndroid extends SlimefunItem
 
         if (uniData == null) {
             throw new IllegalStateException("This android doesn't have universal data! Location at "
-                    + LocationUtils.locationToString(from.getLocation()));
+                + LocationUtils.locationToString(from.getLocation()));
         }
 
         OfflinePlayer owner = Bukkit.getOfflinePlayer(UUID.fromString(uniData.getData("owner")));
@@ -1018,20 +1017,18 @@ public class ProgrammableAndroid extends SlimefunItem
         }
 
         if (to.getY() > to.getWorld().getMinHeight()
-                && to.getY() < to.getWorld().getMaxHeight()
-                && to.isEmpty()) {
+            && to.getY() < to.getWorld().getMaxHeight()
+            && to.isEmpty()) {
 
             if (!to.getWorld().getWorldBorder().isInside(to.getLocation())) {
                 return;
             }
 
-            Slimefun.getTickerTask().disableTicker(from.getLocation());
-
             // Bro encountered a ghost 💀
             if (StorageCacheUtils.hasSlimefunBlock(to.getLocation())) {
                 var data = StorageCacheUtils.getBlock(to.getLocation()) == null
-                        ? StorageCacheUtils.getBlock(to.getLocation())
-                        : StorageCacheUtils.getUniversalBlock(to);
+                    ? StorageCacheUtils.getBlock(to.getLocation())
+                    : StorageCacheUtils.getUniversalBlock(to);
                 if (data != null && !data.isPendingRemove()) {
                     // Since it's a ghost, we just hunt it.
                     Slimefun.getDatabaseManager().getBlockDataController().removeBlock(to.getLocation());
@@ -1045,8 +1042,7 @@ public class ProgrammableAndroid extends SlimefunItem
                 }
             }));
 
-            Slimefun.getBlockDataService()
-                    .updateUniversalDataUUID(to, uniData.getUUID().toString());
+            Slimefun.getDatabaseManager().getBlockDataController().move(uniData, to.getLocation());
 
             Slimefun.runSync(() -> {
                 PlayerSkin skin = PlayerSkin.fromBase64(texture);
@@ -1058,10 +1054,6 @@ public class ProgrammableAndroid extends SlimefunItem
             });
 
             from.setType(Material.AIR);
-            uniData.setLastPresent(new BlockPosition(to.getLocation()));
-            uniData.getMenu().update(to.getLocation());
-
-            Slimefun.getTickerTask().enableTicker(to.getLocation(), uniData.getUUID());
         }
     }
 

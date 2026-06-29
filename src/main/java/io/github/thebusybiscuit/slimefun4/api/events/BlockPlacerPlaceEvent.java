@@ -79,7 +79,7 @@ public class BlockPlacerPlaceEvent extends BlockEvent implements Cancellable {
             this.placedItem = item;
         } else {
             SlimefunItem.getByItem(placedItem)
-                    .warn("A BlockPlacerPlaceEvent cannot be modified from within a BlockPlaceHandler!");
+                .warn("A BlockPlacerPlaceEvent cannot be modified from within a BlockPlaceHandler!");
         }
     }
 
@@ -94,7 +94,7 @@ public class BlockPlacerPlaceEvent extends BlockEvent implements Cancellable {
             cancelled = cancel;
         } else {
             SlimefunItem.getByItem(placedItem)
-                    .warn("A BlockPlacerPlaceEvent cannot be modified from within a BlockPlaceHandler!");
+                .warn("A BlockPlacerPlaceEvent cannot be modified from within a BlockPlaceHandler!");
         }
     }
 

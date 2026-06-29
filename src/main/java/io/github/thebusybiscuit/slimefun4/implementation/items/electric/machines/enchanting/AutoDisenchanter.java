@@ -167,9 +167,29 @@ public class AutoDisenchanter extends AbstractEnchantmentMachine {
 
     private boolean isDisenchantable(@Nullable ItemStack item) {
         if (item != null && !item.getType().isAir() && item.getType() != Material.BOOK && !hasIgnoredLore(item)) {
+
+            if (Bukkit.getPluginManager().isPluginEnabled("MMOItems")
+                && Bukkit.getPluginManager().isPluginEnabled("MythicLib")) {
+                if (isMMOItems(item)) {
+                    return false;
+                }
+            }
+
             SlimefunItem sfItem = SlimefunItem.getByItem(item);
             return sfItem == null || sfItem.isDisenchantable();
         } else {
+            return false;
+        }
+    }
+
+    private boolean isMMOItems(ItemStack item) {
+        try {
+            io.lumine.mythic.lib.api.item.NBTItem nbtItem = io.lumine.mythic.lib.api.item.NBTItem.get(item);
+
+            String type = nbtItem.getString("MMOITEMS_ITEM_TYPE");
+
+            return type != null && !type.isEmpty();
+        } catch (Throwable t) {
             return false;
         }
     }
@@ -179,3 +199,4 @@ public class AutoDisenchanter extends AbstractEnchantmentMachine {
         return "AUTO_DISENCHANTER";
     }
 }
+

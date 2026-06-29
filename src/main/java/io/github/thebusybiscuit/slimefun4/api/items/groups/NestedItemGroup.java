@@ -81,16 +81,16 @@ public class NestedItemGroup extends FlexItemGroup {
 
         ChestMenu menu = new ChestMenu(Slimefun.getLocalization().getMessage(p, "guide.title.main"));
         SurvivalSlimefunGuide guide =
-                (SurvivalSlimefunGuide) Slimefun.getRegistry().getSlimefunGuide(mode);
+            (SurvivalSlimefunGuide) Slimefun.getRegistry().getSlimefunGuide(mode);
 
         menu.setEmptySlotsClickable(false);
         menu.addMenuOpeningHandler(SoundEffect.GUIDE_BUTTON_CLICK_SOUND::playFor);
         guide.createHeader(p, profile, menu);
 
         menu.addItem(
-                1,
-                new CustomItemStack(ChestMenuUtils.getBackButton(
-                        p, "", ChatColor.GRAY + Slimefun.getLocalization().getMessage(p, "guide.back.guide"))));
+            1,
+            new CustomItemStack(ChestMenuUtils.getBackButton(
+                p, "", ChatColor.GRAY + Slimefun.getLocalization().getMessage(p, "guide.back.guide"))));
         menu.addMenuClickHandler(1, (pl, s, is, action) -> {
             SlimefunGuide.openMainMenu(profile, mode, history.getMainMenuPage());
             return false;

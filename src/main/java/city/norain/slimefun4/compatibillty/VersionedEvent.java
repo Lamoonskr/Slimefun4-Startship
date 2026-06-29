@@ -26,14 +26,14 @@ public class VersionedEvent {
         if (Slimefun.getMinecraftVersion().isBefore(MinecraftVersion.MINECRAFT_1_21)) {
             try {
                 BLOCK_EXPLODE_EVENT_CONSTRUCTOR =
-                        BlockExplodeEvent.class.getConstructor(Block.class, List.class, float.class);
+                    BlockExplodeEvent.class.getConstructor(Block.class, List.class, float.class);
 
                 GET_TOP_INVENTORY =
-                        Class.forName("org.bukkit.inventory.InventoryView").getMethod("getTopInventory");
+                    Class.forName("org.bukkit.inventory.InventoryView").getMethod("getTopInventory");
                 GET_TOP_INVENTORY.setAccessible(true);
 
                 GET_CLICKED_INVENTORY = Class.forName("org.bukkit.event.inventory.InventoryClickEvent")
-                        .getMethod("getClickedInventory");
+                    .getMethod("getClickedInventory");
                 GET_CLICKED_INVENTORY.setAccessible(true);
 
             } catch (NoSuchMethodException | ClassNotFoundException e) {

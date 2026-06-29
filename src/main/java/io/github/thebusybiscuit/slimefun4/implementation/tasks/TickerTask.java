@@ -226,16 +226,16 @@ public class TickerTask implements Runnable {
         } catch (NoSuchMethodError | Exception ignored) {
         }
 
-        if (tps <= 15.0 || avgTickTime >= 50.0) {
+        if (tps <= 16.0 || avgTickTime >= 50.0) {
             return 1;
-        } else if (tps <= 16.0 || avgTickTime >= 48.0) {
+        } else if (tps <= 17.0 || avgTickTime >= 48.0) {
             return 2;
-        } else if (tps <= 17.0 || avgTickTime >= 45.0) {
+        } else if (tps <= 18.0 || avgTickTime >= 45.0) {
+            return 3;
+        } else if (tps <= 19.0 || avgTickTime >= 40.0) {
             return 4;
-        } else if (tps <= 18.0 || avgTickTime >= 40.0) {
-            return 6;
-        } else if (tps <= 19.0 || avgTickTime >= 35.0) {
-            return 8;
+        } else if (tps <= 19.5 || avgTickTime >= 35.0) {
+            return 5;
         }
         return 10;
     }
@@ -252,15 +252,15 @@ public class TickerTask implements Runnable {
         int t = (int) (1000L * currentTickRate / millisPerTick);
         t = Math.max(2, Math.min(t, 50));
 
-        if (tps <= 15.0) {
+        if (tps <= 16.0) {
             return t * 5;
-        } else if (tps <= 16.0) {
-            return t * 4;
         } else if (tps <= 17.0) {
-            return t * 3;
+            return t * 4;
         } else if (tps <= 18.0) {
-            return t * 2;
+            return t * 3;
         } else if (tps <= 19.0) {
+            return t * 2;
+        } else if (tps <= 19.5) {
             return (int) (t * 1.5);
         }
         return t;

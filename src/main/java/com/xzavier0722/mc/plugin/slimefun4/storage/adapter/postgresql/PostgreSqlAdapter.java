@@ -87,50 +87,50 @@ public class PostgreSqlAdapter extends SqlCommonAdapter<PostgreSqlConfig> {
         }
 
         var contrastStr = Arrays.stream(key.getScope().getPrimaryKeys())
-                .map(SqlUtils::mapField)
-                .collect(Collectors.joining(", "));
+            .map(SqlUtils::mapField)
+            .collect(Collectors.joining(", "));
 
         executeSql("INSERT INTO "
-                + mapTable(key.getScope())
-                + " ("
-                + fieldStr.get()
-                + ") "
-                + "VALUES ("
-                + valStr
-                + ")"
-                + (contrastStr.isEmpty()
-                        ? ""
-                        : " ON CONFLICT ("
-                                + contrastStr
-                                + ") "
-                                + (updateFields.isEmpty()
-                                        ? "DO NOTHING"
-                                        : "DO UPDATE SET "
-                                                + String.join(
-                                                        ", ",
-                                                        updateFields.stream()
-                                                                .map(field -> {
-                                                                    var val = item.get(field);
-                                                                    if (val == null) {
-                                                                        throw new IllegalArgumentException(
-                                                                                "Cannot find value in RecordSet for the specific"
-                                                                                        + " key: "
-                                                                                        + field);
-                                                                    }
-                                                                    return SqlUtils.buildKvStr(field, val);
-                                                                })
-                                                                .toList())))
-                + ";");
+            + mapTable(key.getScope())
+            + " ("
+            + fieldStr.get()
+            + ") "
+            + "VALUES ("
+            + valStr
+            + ")"
+            + (contrastStr.isEmpty()
+            ? ""
+            : " ON CONFLICT ("
+            + contrastStr
+            + ") "
+            + (updateFields.isEmpty()
+            ? "DO NOTHING"
+            : "DO UPDATE SET "
+            + String.join(
+            ", ",
+            updateFields.stream()
+                .map(field -> {
+                    var val = item.get(field);
+                    if (val == null) {
+                        throw new IllegalArgumentException(
+                            "Cannot find value in RecordSet for the specific"
+                                + " key: "
+                                + field);
+                    }
+                    return SqlUtils.buildKvStr(field, val);
+                })
+                .toList())))
+            + ";");
     }
 
     @Override
     public List<RecordSet> getData(RecordKey key, boolean distinct) {
         return executeQuery((distinct ? "SELECT DISTINCT " : "SELECT ")
-                + SqlUtils.buildFieldStr(key.getFields()).orElse("*")
-                + " FROM "
-                + mapTable(key.getScope())
-                + SqlUtils.buildConditionStr(key.getConditions())
-                + ";");
+            + SqlUtils.buildFieldStr(key.getFields()).orElse("*")
+            + " FROM "
+            + mapTable(key.getScope())
+            + SqlUtils.buildConditionStr(key.getConditions())
+            + ";");
     }
 
     @Override
@@ -157,277 +157,275 @@ public class PostgreSqlAdapter extends SqlCommonAdapter<PostgreSqlConfig> {
 
     private void createProfileTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + profileTable
-                + "("
-                + FIELD_PLAYER_UUID
-                + " VARCHAR(64) PRIMARY KEY NOT NULL, "
-                + FIELD_PLAYER_NAME
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_BACKPACK_NUM
-                + " INT DEFAULT 0"
-                + ");");
+            + profileTable
+            + "("
+            + FIELD_PLAYER_UUID
+            + " VARCHAR(64) PRIMARY KEY NOT NULL, "
+            + FIELD_PLAYER_NAME
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_BACKPACK_NUM
+            + " INT DEFAULT 0"
+            + ");");
 
         executeSql("CREATE INDEX IF NOT EXISTS index_player_name ON " + profileTable + " (" + FIELD_PLAYER_NAME + ");");
     }
 
     private void createResearchTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + researchTable
-                + "("
-                + FIELD_PLAYER_UUID
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_RESEARCH_KEY
-                + " VARCHAR(64) NOT NULL, "
-                + "FOREIGN KEY ("
-                + FIELD_PLAYER_UUID
-                + ") "
-                + "REFERENCES "
-                + profileTable
-                + "("
-                + FIELD_PLAYER_UUID
-                + ") "
-                + "ON UPDATE CASCADE ON DELETE CASCADE"
-                + ");");
+            + researchTable
+            + "("
+            + FIELD_PLAYER_UUID
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_RESEARCH_KEY
+            + " VARCHAR(64) NOT NULL, "
+            + "FOREIGN KEY ("
+            + FIELD_PLAYER_UUID
+            + ") "
+            + "REFERENCES "
+            + profileTable
+            + "("
+            + FIELD_PLAYER_UUID
+            + ") "
+            + "ON UPDATE CASCADE ON DELETE CASCADE"
+            + ");");
 
         executeSql("CREATE INDEX IF NOT EXISTS index_player_research ON "
-                + researchTable
-                + " ("
-                + FIELD_PLAYER_UUID
-                + ", "
-                + FIELD_RESEARCH_KEY
-                + ");");
+            + researchTable
+            + " ("
+            + FIELD_PLAYER_UUID
+            + ", "
+            + FIELD_RESEARCH_KEY
+            + ");");
     }
 
     private void createBackpackTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + backpackTable
-                + "("
-                + FIELD_BACKPACK_ID
-                + " VARCHAR(64) PRIMARY KEY NOT NULL, "
-                + FIELD_PLAYER_UUID
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_BACKPACK_NUM
-                + " INT NOT NULL, "
-                + FIELD_BACKPACK_NAME
-                + " VARCHAR(64) NULL, "
-                + FIELD_BACKPACK_SIZE
-                + " SMALLINT NOT NULL, "
-                + "FOREIGN KEY ("
-                + FIELD_PLAYER_UUID
-                + ") "
-                + "REFERENCES "
-                + profileTable
-                + "("
-                + FIELD_PLAYER_UUID
-                + ") "
-                + "ON UPDATE CASCADE ON DELETE CASCADE"
-                + ");");
+            + backpackTable
+            + "("
+            + FIELD_BACKPACK_ID
+            + " VARCHAR(64) PRIMARY KEY NOT NULL, "
+            + FIELD_PLAYER_UUID
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_BACKPACK_NUM
+            + " INT NOT NULL, "
+            + FIELD_BACKPACK_NAME
+            + " VARCHAR(64) NULL, "
+            + FIELD_BACKPACK_SIZE
+            + " SMALLINT NOT NULL, "
+            + "FOREIGN KEY ("
+            + FIELD_PLAYER_UUID
+            + ") "
+            + "REFERENCES "
+            + profileTable
+            + "("
+            + FIELD_PLAYER_UUID
+            + ") "
+            + "ON UPDATE CASCADE ON DELETE CASCADE"
+            + ");");
 
         executeSql("CREATE INDEX IF NOT EXISTS index_player_backpack ON "
-                + backpackTable
-                + " ("
-                + FIELD_PLAYER_UUID
-                + ", "
-                + FIELD_BACKPACK_NUM
-                + ");");
+            + backpackTable
+            + " ("
+            + FIELD_PLAYER_UUID
+            + ", "
+            + FIELD_BACKPACK_NUM
+            + ");");
     }
 
     private void createBackpackInventoryTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + bpInvTable
-                + "("
-                + FIELD_BACKPACK_ID
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_INVENTORY_SLOT
-                + " SMALLINT NOT NULL, "
-                + FIELD_INVENTORY_ITEM
-                + " TEXT NOT NULL, "
-                + "FOREIGN KEY ("
-                + FIELD_BACKPACK_ID
-                + ") "
-                + "REFERENCES "
-                + backpackTable
-                + "("
-                + FIELD_BACKPACK_ID
-                + ") "
-                + "ON UPDATE CASCADE ON DELETE CASCADE, "
-                + "PRIMARY KEY ("
-                + FIELD_BACKPACK_ID
-                + ", "
-                + FIELD_INVENTORY_SLOT
-                + ")"
-                + ");");
+            + bpInvTable
+            + "("
+            + FIELD_BACKPACK_ID
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_INVENTORY_SLOT
+            + " SMALLINT NOT NULL, "
+            + FIELD_INVENTORY_ITEM
+            + " TEXT NOT NULL, "
+            + "FOREIGN KEY ("
+            + FIELD_BACKPACK_ID
+            + ") "
+            + "REFERENCES "
+            + backpackTable
+            + "("
+            + FIELD_BACKPACK_ID
+            + ") "
+            + "ON UPDATE CASCADE ON DELETE CASCADE, "
+            + "PRIMARY KEY ("
+            + FIELD_BACKPACK_ID
+            + ", "
+            + FIELD_INVENTORY_SLOT
+            + ")"
+            + ");");
     }
 
     private void createBlockRecordTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + blockRecordTable
-                + "("
-                + FIELD_LOCATION
-                + " VARCHAR(64) PRIMARY KEY NOT NULL, "
-                + FIELD_CHUNK
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_SLIMEFUN_ID
-                + " VARCHAR(64) NOT NULL"
-                + ");");
+            + blockRecordTable
+            + "("
+            + FIELD_LOCATION
+            + " VARCHAR(64) PRIMARY KEY NOT NULL, "
+            + FIELD_CHUNK
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_SLIMEFUN_ID
+            + " VARCHAR(64) NOT NULL"
+            + ");");
 
         executeSql("CREATE INDEX IF NOT EXISTS index_ticking ON " + blockRecordTable + " (" + FIELD_CHUNK + ");");
     }
 
     private void createBlockDataTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + blockDataTable
-                + "("
-                + FIELD_LOCATION
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_DATA_KEY
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_DATA_VALUE
-                + " TEXT NOT NULL, "
-                + "FOREIGN KEY ("
-                + FIELD_LOCATION
-                + ") "
-                + "REFERENCES "
-                + blockRecordTable
-                + "("
-                + FIELD_LOCATION
-                + ") "
-                + "ON UPDATE CASCADE ON DELETE CASCADE, "
-                + "PRIMARY KEY ("
-                + FIELD_LOCATION
-                + ", "
-                + FIELD_DATA_KEY
-                + ")"
-                + ");");
+            + blockDataTable
+            + "("
+            + FIELD_LOCATION
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_DATA_KEY
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_DATA_VALUE
+            + " TEXT NOT NULL, "
+            + "FOREIGN KEY ("
+            + FIELD_LOCATION
+            + ") "
+            + "REFERENCES "
+            + blockRecordTable
+            + "("
+            + FIELD_LOCATION
+            + ") "
+            + "ON UPDATE CASCADE ON DELETE CASCADE, "
+            + "PRIMARY KEY ("
+            + FIELD_LOCATION
+            + ", "
+            + FIELD_DATA_KEY
+            + ")"
+            + ");");
     }
 
     private void createChunkDataTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + chunkDataTable
-                + "("
-                + FIELD_CHUNK
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_DATA_KEY
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_DATA_VALUE
-                + " TEXT NOT NULL, "
-                + "PRIMARY KEY ("
-                + FIELD_CHUNK
-                + ", "
-                + FIELD_DATA_KEY
-                + ")"
-                + ");");
+            + chunkDataTable
+            + "("
+            + FIELD_CHUNK
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_DATA_KEY
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_DATA_VALUE
+            + " TEXT NOT NULL, "
+            + "PRIMARY KEY ("
+            + FIELD_CHUNK
+            + ", "
+            + FIELD_DATA_KEY
+            + ")"
+            + ");");
     }
 
     private void createBlockInvTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + blockInvTable
-                + "("
-                + FIELD_LOCATION
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_INVENTORY_SLOT
-                + " SMALLINT NOT NULL, "
-                + FIELD_INVENTORY_ITEM
-                + " TEXT NOT NULL, "
-                + "FOREIGN KEY ("
-                + FIELD_LOCATION
-                + ") "
-                + "REFERENCES "
-                + blockRecordTable
-                + "("
-                + FIELD_LOCATION
-                + ") "
-                + "ON UPDATE CASCADE ON DELETE CASCADE, "
-                + "PRIMARY KEY ("
-                + FIELD_LOCATION
-                + ", "
-                + FIELD_INVENTORY_SLOT
-                + ")"
-                + ");");
+            + blockInvTable
+            + "("
+            + FIELD_LOCATION
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_INVENTORY_SLOT
+            + " SMALLINT NOT NULL, "
+            + FIELD_INVENTORY_ITEM
+            + " TEXT NOT NULL, "
+            + "FOREIGN KEY ("
+            + FIELD_LOCATION
+            + ") "
+            + "REFERENCES "
+            + blockRecordTable
+            + "("
+            + FIELD_LOCATION
+            + ") "
+            + "ON UPDATE CASCADE ON DELETE CASCADE, "
+            + "PRIMARY KEY ("
+            + FIELD_LOCATION
+            + ", "
+            + FIELD_INVENTORY_SLOT
+            + ")"
+            + ");");
     }
 
     private void createUniversalInventoryTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + universalInvTable
-                + "("
-                + FIELD_UNIVERSAL_UUID
-                + " UUID NOT NULL, "
-                + FIELD_INVENTORY_SLOT
-                + " TINYINT UNSIGNED NOT NULL, "
-                + FIELD_INVENTORY_ITEM
-                + " TEXT NOT NULL,"
-                + "PRIMARY KEY ("
-                + FIELD_UNIVERSAL_UUID
-                + ", "
-                + FIELD_INVENTORY_SLOT
-                + ")"
-                + ");");
+            + universalInvTable
+            + "("
+            + FIELD_UNIVERSAL_UUID
+            + " UUID NOT NULL, "
+            + FIELD_INVENTORY_SLOT
+            + " TINYINT UNSIGNED NOT NULL, "
+            + FIELD_INVENTORY_ITEM
+            + " TEXT NOT NULL,"
+            + "PRIMARY KEY ("
+            + FIELD_UNIVERSAL_UUID
+            + ", "
+            + FIELD_INVENTORY_SLOT
+            + ")"
+            + ");");
     }
 
     private void createUniversalRecordTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + universalRecordTable
-                + "("
-                + FIELD_UNIVERSAL_UUID
-                + " UUID NOT NULL, "
-                + FIELD_SLIMEFUN_ID
-                + " TEXT NOT NULL, "
-                + FIELD_UNIVERSAL_TRAITS
-                + " TEXT NOT NULL, "
-                + "PRIMARY KEY ("
-                + FIELD_UNIVERSAL_UUID
-                + ")"
-                + ");");
+            + universalRecordTable
+            + "("
+            + FIELD_UNIVERSAL_UUID
+            + " UUID NOT NULL, "
+            + FIELD_SLIMEFUN_ID
+            + " TEXT NOT NULL, "
+            + FIELD_UNIVERSAL_TRAITS
+            + " TEXT NOT NULL, "
+            + "PRIMARY KEY ("
+            + FIELD_UNIVERSAL_UUID
+            + ")"
+            + ");");
     }
 
     private void createUniversalDataTable() {
         executeSql("CREATE TABLE IF NOT EXISTS "
-                + universalDataTable
-                + "("
-                + FIELD_UNIVERSAL_UUID
-                + " UUID NOT NULL, "
-                + FIELD_DATA_KEY
-                + " VARCHAR(64) NOT NULL, "
-                + FIELD_DATA_VALUE
-                + " TEXT NOT NULL, "
-                + "FOREIGN KEY ("
-                + FIELD_UNIVERSAL_UUID
-                + ") "
-                + "REFERENCES "
-                + universalRecordTable
-                + "("
-                + FIELD_UNIVERSAL_UUID
-                + ") "
-                + "ON UPDATE CASCADE ON DELETE CASCADE, "
-                + "PRIMARY KEY ("
-                + FIELD_UNIVERSAL_UUID
-                + ", "
-                + FIELD_DATA_KEY
-                + ")"
-                + ");");
+            + universalDataTable
+            + "("
+            + FIELD_UNIVERSAL_UUID
+            + " UUID NOT NULL, "
+            + FIELD_DATA_KEY
+            + " VARCHAR(64) NOT NULL, "
+            + FIELD_DATA_VALUE
+            + " TEXT NOT NULL, "
+            + "FOREIGN KEY ("
+            + FIELD_UNIVERSAL_UUID
+            + ") "
+            + "REFERENCES "
+            + universalRecordTable
+            + "("
+            + FIELD_UNIVERSAL_UUID
+            + ") "
+            + "ON UPDATE CASCADE ON DELETE CASCADE, "
+            + "PRIMARY KEY ("
+            + FIELD_UNIVERSAL_UUID
+            + ", "
+            + FIELD_DATA_KEY
+            + ")"
+            + ");");
     }
 
     private void createTableMetadataTable() {
-        executeSql(MessageFormat.format(
-                """
+        executeSql(MessageFormat.format("""
                 CREATE TABLE IF NOT EXISTS {0}
                 (
                     {1} VARCHAR(100) UNIQUE NOT NULL,
                     {2} TEXT NOT NULL
                 );
-                """,
-                tableMetadataTable, FIELD_TABLE_METADATA_KEY, FIELD_TABLE_METADATA_VALUE));
+                """, tableMetadataTable, FIELD_TABLE_METADATA_KEY, FIELD_TABLE_METADATA_VALUE));
 
         if (Slimefun.isNewlyInstalled()) {
             executeSql(MessageFormat.format(
-                    """
-                    INSERT INTO {0} ({1}, {2}) VALUES ("{3}", {4}) ON CONFLICT ({1}) DO NOTHING;
-                    """,
-                    tableMetadataTable,
-                    FIELD_TABLE_METADATA_KEY,
-                    FIELD_TABLE_METADATA_VALUE,
-                    METADATA_VERSION,
-                    IDataSourceAdapter.DATABASE_VERSION));
+                """
+                INSERT INTO {0} ({1}, {2}) VALUES ("{3}", {4}) ON CONFLICT ({1}) DO NOTHING;
+                """,
+                tableMetadataTable,
+                FIELD_TABLE_METADATA_KEY,
+                FIELD_TABLE_METADATA_VALUE,
+                METADATA_VERSION,
+                IDataSourceAdapter.DATABASE_VERSION));
         }
     }
 }

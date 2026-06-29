@@ -22,6 +22,7 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import javax.annotation.ParametersAreNonnullByDefault;
+import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.block.Block;
@@ -53,11 +54,11 @@ public class AncientPedestal extends SimpleSlimefunItem<BlockDispenseHandler> im
 
     @ParametersAreNonnullByDefault
     public AncientPedestal(
-            ItemGroup itemGroup,
-            SlimefunItemStack item,
-            RecipeType recipeType,
-            ItemStack[] recipe,
-            ItemStack recipeOutput) {
+        ItemGroup itemGroup,
+        SlimefunItemStack item,
+        RecipeType recipeType,
+        ItemStack[] recipe,
+        ItemStack recipeOutput) {
         super(itemGroup, item, recipeType, recipe, recipeOutput);
 
         addItemHandler(onBreak());
@@ -126,7 +127,9 @@ public class AncientPedestal extends SimpleSlimefunItem<BlockDispenseHandler> im
         if (n instanceof Item item && n.isValid()) {
             ItemMeta meta = item.getItemStack().getItemMeta();
 
-            return meta.hasDisplayName() && meta.getDisplayName().startsWith(ITEM_PREFIX);
+            return meta != null
+                && meta.hasDisplayName()
+                && meta.getDisplayName().startsWith(ITEM_PREFIX);
         } else {
             return false;
         }
@@ -144,13 +147,25 @@ public class AncientPedestal extends SimpleSlimefunItem<BlockDispenseHandler> im
     public @Nonnull ItemStack getOriginalItemStack(@Nonnull Item item) {
         ItemStack stack = item.getItemStack().clone();
         ItemMeta im = stack.getItemMeta();
-        String customName = item.getCustomName();
-        im.setDisplayName(null);
-        stack.setItemMeta(im);
 
-        if (customName == null || !customName.equals(ItemUtils.getItemName(stack))) {
-            im.setDisplayName(customName);
+        boolean hadCustomName = false;
+        if (im != null && im.hasDisplayName()) {
+            hadCustomName = im.getDisplayName().startsWith(ITEM_PREFIX + "1");
+        }
+
+        if (im != null) {
+            im.setDisplayName(null);
             stack.setItemMeta(im);
+        }
+        if (hadCustomName) {
+            Component customNameComp = item.customName();
+            if (customNameComp != null) {
+                ItemMeta updatedMeta = stack.getItemMeta();
+                if (updatedMeta != null) {
+                    updatedMeta.displayName(customNameComp);
+                    stack.setItemMeta(updatedMeta);
+                }
+            }
         }
 
         return stack;
@@ -158,30 +173,42 @@ public class AncientPedestal extends SimpleSlimefunItem<BlockDispenseHandler> im
 
     public void placeItem(@Nonnull Player p, @Nonnull Block b) {
         ItemStack hand = p.getInventory().getItemInMainHand();
-        String displayName = ITEM_PREFIX + System.nanoTime();
+        boolean hasCustomName = hand.hasItemMeta() && hand.getItemMeta().hasDisplayName();
+
+        String displayName = ITEM_PREFIX + (hasCustomName ? "1" : "0_") + System.nanoTime();
         ItemStack displayItem = new CustomItemStack(hand, displayName);
         displayItem.setAmount(1);
 
-        // Get the display name of the original Item in the Player's hand
-        String nametag = ItemUtils.getItemName(hand);
+        Component nametag;
+        if (hasCustomName) {
+            nametag = hand.getItemMeta().displayName();
+        } else {
+            nametag = Component.translatable(hand.translationKey());
+        }
 
         if (p.getGameMode() != GameMode.CREATIVE) {
             ItemUtils.consumeItem(hand, false);
         }
 
         Item entity = SlimefunUtils.spawnItem(
-                b.getLocation().add(0.5, 1.2, 0.5), displayItem, ItemSpawnReason.ANCIENT_PEDESTAL_PLACE_ITEM, false, p);
+            b.getLocation().add(0.5, 1.2, 0.5), displayItem, ItemSpawnReason.ANCIENT_PEDESTAL_PLACE_ITEM, false, p);
 
         if (entity != null) {
             ArmorStand armorStand = getArmorStand(b, true);
-            entity.setInvulnerable(true);
-            entity.setVelocity(new Vector(0, 0.1, 0));
-            entity.setCustomNameVisible(true);
-            entity.setCustomName(nametag);
-            armorStand.setCustomName(displayName);
-            armorStand.addPassenger(entity);
-            SlimefunUtils.markAsNoPickup(entity, "altar_item");
-            SoundEffect.ANCIENT_PEDESTAL_ITEM_PLACE_SOUND.playAt(b);
+            if (armorStand != null) {
+                entity.setInvulnerable(true);
+                entity.setVelocity(new Vector(0, 0.1, 0));
+                entity.setCustomNameVisible(true);
+
+                if (nametag != null) {
+                    entity.customName(nametag);
+                }
+
+                armorStand.setCustomName(displayName);
+                armorStand.addPassenger(entity);
+                SlimefunUtils.markAsNoPickup(entity, "altar_item");
+                SoundEffect.ANCIENT_PEDESTAL_ITEM_PLACE_SOUND.playAt(b);
+            }
         }
     }
 }

@@ -18,9 +18,9 @@ import com.xzavier0722.mc.plugin.slimefun4.storage.event.SlimefunChunkDataLoadEv
 import com.xzavier0722.mc.plugin.slimefun4.storage.task.DelayedSavingLooperTask;
 import com.xzavier0722.mc.plugin.slimefun4.storage.task.DelayedTask;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.DataUtils;
+import com.xzavier0722.mc.plugin.slimefun4.storage.util.InvSnapshot;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.InvStorageUtils;
 import com.xzavier0722.mc.plugin.slimefun4.storage.util.LocationUtils;
-import io.github.bakedlibs.dough.collections.Pair;
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
 import io.github.thebusybiscuit.slimefun4.implementation.Slimefun;
 import java.util.HashMap;
@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
@@ -73,7 +74,7 @@ public class BlockDataController extends ADataController {
     /**
      * 方块物品栏快照
      */
-    private final Map<String, List<Pair<ItemStack, Integer>>> invSnapshots;
+    private final Map<String, InvSnapshot> invSnapshots;
     /**
      * 全局控制器加载数据锁
      *
@@ -92,11 +93,10 @@ public class BlockDataController extends ADataController {
      * {@link ChunkDataLoadMode}
      */
     private ChunkDataLoadMode chunkDataLoadMode;
+
     /**
      * 初始化加载中标志
      */
-    private boolean initLoading = false;
-
     BlockDataController() {
         super(DataType.BLOCK_STORAGE);
         delayedWriteTasks = new ConcurrentHashMap<>();
@@ -129,15 +129,7 @@ public class BlockDataController extends ADataController {
             case LOAD_ON_STARTUP -> loadLoadedWorlds();
         }
 
-        Bukkit.getScheduler()
-                .runTaskLater(
-                        Slimefun.instance(),
-                        () -> {
-                            initLoading = true;
-                            loadUniversalRecord();
-                            initLoading = false;
-                        },
-                        1);
+        Bukkit.getScheduler().runTaskLater(Slimefun.instance(), this::loadUniversalRecord, 1);
     }
 
     /**
@@ -145,16 +137,14 @@ public class BlockDataController extends ADataController {
      */
     private void loadLoadedWorlds() {
         Bukkit.getScheduler()
-                .runTaskLater(
-                        Slimefun.instance(),
-                        () -> {
-                            initLoading = true;
-                            for (var world : Bukkit.getWorlds()) {
-                                loadWorld(world);
-                            }
-                            initLoading = false;
-                        },
-                        1);
+            .runTaskLater(
+                Slimefun.instance(),
+                () -> {
+                    for (var world : Bukkit.getWorlds()) {
+                        loadWorld(world);
+                    }
+                },
+                1);
     }
 
     /**
@@ -162,18 +152,16 @@ public class BlockDataController extends ADataController {
      */
     private void loadLoadedChunks() {
         Bukkit.getScheduler()
-                .runTaskLater(
-                        Slimefun.instance(),
-                        () -> {
-                            initLoading = true;
-                            for (var world : Bukkit.getWorlds()) {
-                                for (var chunk : world.getLoadedChunks()) {
-                                    loadChunk(chunk, false);
-                                }
-                            }
-                            initLoading = false;
-                        },
-                        1);
+            .runTaskLater(
+                Slimefun.instance(),
+                () -> {
+                    for (var world : Bukkit.getWorlds()) {
+                        for (var chunk : world.getLoadedChunks()) {
+                            loadChunk(chunk, false, true);
+                        }
+                    }
+                },
+                1);
     }
 
     /**
@@ -191,12 +179,12 @@ public class BlockDataController extends ADataController {
         enableDelayedSaving = true;
         this.delayedSecond = delayedSecond;
         looperTask = Bukkit.getScheduler()
-                .runTaskTimerAsynchronously(
-                        p,
-                        new DelayedSavingLooperTask(
-                                forceSavePeriod, () -> new HashMap<>(delayedWriteTasks), delayedWriteTasks::remove),
-                        20,
-                        20);
+            .runTaskTimerAsynchronously(
+                p,
+                new DelayedSavingLooperTask(
+                    forceSavePeriod, () -> new HashMap<>(delayedWriteTasks), delayedWriteTasks::remove),
+                20,
+                20);
     }
 
     public boolean isDelayedSavingEnabled() {
@@ -364,6 +352,8 @@ public class BlockDataController extends ADataController {
 
             return;
         }
+        // fix issue # 992 # 1099
+        invSnapshots.remove(removed.getKey());
 
         if (!removed.isDataLoaded()) {
             return;
@@ -490,32 +480,53 @@ public class BlockDataController extends ADataController {
         if (chunkDataLoadMode.readCacheOnly()) {
             return getBlockDataFromCache(l);
         }
-
-        // var chunk = l.getChunk();
-        // fix issue #935
         var chunkData = getChunkDataCache(l, false);
-        var lKey = LocationUtils.getLocKey(l);
+        // fix issue #935
         if (chunkData != null) {
+            var lKey = LocationUtils.getLocKey(l);
             var re = chunkData.getBlockCacheInternal(lKey);
             if (re != null || chunkData.hasBlockCache(lKey) || chunkData.isDataLoaded()) {
                 return re;
             }
         }
 
+        return loadBlockData(l);
+    }
+
+    private SlimefunBlockData loadBlockData(Location l) {
+        var lKey = LocationUtils.getLocKey(l);
         var key = new RecordKey(DataScope.BLOCK_RECORD);
         key.addCondition(FieldKey.LOCATION, lKey);
         key.addField(FieldKey.SLIMEFUN_ID);
 
         var result = getData(key);
         var re =
-                result.isEmpty() ? null : new SlimefunBlockData(l, result.get(0).get(FieldKey.SLIMEFUN_ID));
+            result.isEmpty() ? null : new SlimefunBlockData(l, result.get(0).get(FieldKey.SLIMEFUN_ID));
         if (re != null) {
             // fix issue #935
-            chunkData = getChunkDataCache(l, true);
+            SlimefunChunkData chunkData = getChunkDataCache(l, true);
             chunkData.addBlockCacheInternal(re, false);
             re = chunkData.getBlockCacheInternal(lKey);
         }
         return re;
+    }
+
+    public CompletableFuture<SlimefunBlockData> getBlockDataAsync(Location l) {
+        checkDestroy();
+        if (chunkDataLoadMode.readCacheOnly()) {
+            return CompletableFuture.completedFuture(getBlockDataFromCache(l));
+        }
+
+        var chunkData = getChunkDataCache(l, false);
+        // fix issue #935
+        if (chunkData != null) {
+            var lKey = LocationUtils.getLocKey(l);
+            var re = chunkData.getBlockCacheInternal(lKey);
+            if (re != null || chunkData.hasBlockCache(lKey) || chunkData.isDataLoaded()) {
+                return CompletableFuture.completedFuture(re);
+            }
+        }
+        return CompletableFuture.supplyAsync(() -> loadBlockData(l), this.readExecutor);
     }
 
     /**
@@ -642,14 +653,30 @@ public class BlockDataController extends ADataController {
     }
 
     /**
+     * @deprecated use {@link #move(SlimefunBlockData, Location)} instead
+     */
+    @Deprecated(forRemoval = true)
+    public void setBlockDataLocation(SlimefunBlockData blockData, Location target) {
+        move(blockData, target);
+    }
+
+    /**
      * Move block data to specific location
      * <p>
      * Similar to original BlockStorage#move.
      *
-     * @param blockData the block data {@link SlimefunBlockData} need to move
-     * @param target    move target {@link Location}
+     * @param data   the block data {@link SlimefunBlockData} need to move
+     * @param target move target {@link Location}
      */
-    public void setBlockDataLocation(SlimefunBlockData blockData, Location target) {
+    public void move(ASlimefunDataContainer data, Location target) {
+        if (data instanceof SlimefunBlockData blockData) {
+            move(blockData, target);
+        } else if (data instanceof SlimefunUniversalBlockData universalBlockData) {
+            move(universalBlockData, target);
+        }
+    }
+
+    private void move(SlimefunBlockData blockData, Location target) {
         if (LocationUtils.isSameLoc(blockData.getLocation(), target)) {
             return;
         }
@@ -723,6 +750,48 @@ public class BlockDataController extends ADataController {
         }
     }
 
+    private void move(SlimefunUniversalBlockData uniData, Location target) {
+        var loc = uniData.getLastPresent().toLocation();
+
+        if (LocationUtils.isSameLoc(loc, target)) {
+            return;
+        }
+
+        var hasTicker = false;
+
+        if (uniData.isDataLoaded() && Slimefun.getRegistry().getTickerBlocks().contains(uniData.getSfId())) {
+            Slimefun.getTickerTask().disableTicker(loc);
+            hasTicker = true;
+        }
+
+        UniversalMenu menu = null;
+
+        if (uniData.isDataLoaded() && uniData.getMenu() != null) {
+            menu = uniData.getMenu();
+            menu.lock();
+        }
+
+        try {
+            uniData.setLastPresent(target);
+
+            Slimefun.getBlockDataService()
+                .updateUniversalDataUUID(
+                    target.getBlock(), uniData.getUUID().toString());
+
+            if (menu != null) {
+                menu.update(target);
+            }
+
+            if (hasTicker) {
+                Slimefun.getTickerTask().enableTicker(target, uniData.getUUID());
+            }
+        } finally {
+            if (menu != null) {
+                menu.unlock();
+            }
+        }
+    }
+
     private SlimefunBlockData getBlockDataFromCache(String cKey, String lKey) {
         checkDestroy();
         var chunkData = loadedChunk.get(cKey);
@@ -730,17 +799,33 @@ public class BlockDataController extends ADataController {
     }
 
     public void loadChunk(Chunk chunk, boolean isNewChunk) {
+        loadChunk(chunk, isNewChunk, false);
+    }
+
+    public void loadChunk(Chunk chunk, boolean isNewChunk, boolean forceReadData) {
         checkDestroy();
         var chunkData = getChunkDataCache(chunk, true);
+        // what if the database already contains data here but the WORLD CHUNK is newly generated
 
-        if (isNewChunk) {
-            chunkData.setIsDataLoaded(true);
-            Bukkit.getPluginManager().callEvent(new SlimefunChunkDataLoadEvent(chunkData));
-            return;
-        }
+        // escape all return if forceRead Flag is true
+        if (forceReadData) {
+            if (chunkDataLoadMode.readCacheOnly()) {
+                // if readCache only , then all the chunkData get from cache is DataLoaded
+                // since we removed initLoading, so we set DataLoad false here, so it will trigger the loadChunkData
+                chunkData.setIsDataLoaded(false);
+            }
+            // else force loading, escape all returns
+        } else {
+            // not force loading
+            if (isNewChunk) {
+                chunkData.setIsDataLoaded(true);
+                Bukkit.getPluginManager().callEvent(new SlimefunChunkDataLoadEvent(chunkData));
+                return;
+            }
 
-        if (chunkData.isDataLoaded()) {
-            return;
+            if (chunkData.isDataLoaded()) {
+                return;
+            }
         }
 
         loadChunkData(chunkData);
@@ -787,9 +872,9 @@ public class BlockDataController extends ADataController {
         key.addCondition(FieldKey.CHUNK, world.getName() + ";%");
         getData(key, true).forEach(data -> chunkKeys.add(data.get(FieldKey.CHUNK)));
 
-        chunkKeys.forEach(cKey -> loadChunk(LocationUtils.toChunk(world, cKey), false));
+        chunkKeys.forEach(cKey -> loadChunk(LocationUtils.toChunk(world, cKey), false, true));
         logger.log(
-                Level.INFO, "世界 {0} 数据加载完成, 耗时 {1}ms", new Object[] {worldName, (System.currentTimeMillis() - start)});
+            Level.INFO, "世界 {0} 数据加载完成, 耗时 {1}ms", new Object[] {worldName, (System.currentTimeMillis() - start)});
     }
 
     public void loadUniversalRecord() {
@@ -826,8 +911,8 @@ public class BlockDataController extends ADataController {
             }
 
             var uniData = traits.contains(UniversalDataTrait.BLOCK)
-                    ? new SlimefunUniversalBlockData(uuid, sfId)
-                    : new SlimefunUniversalData(uuid, sfId);
+                ? new SlimefunUniversalBlockData(uuid, sfId)
+                : new SlimefunUniversalData(uuid, sfId);
 
             traits.forEach(uniData::addTrait);
 
@@ -850,10 +935,10 @@ public class BlockDataController extends ADataController {
                 return;
             }
             getData(key)
-                    .forEach(data -> chunkData.setCacheInternal(
-                            data.get(FieldKey.DATA_KEY),
-                            DataUtils.blockDataDebase64(data.get(FieldKey.DATA_VALUE)),
-                            false));
+                .forEach(data -> chunkData.setCacheInternal(
+                    data.get(FieldKey.DATA_KEY),
+                    DataUtils.blockDataDebase64(data.get(FieldKey.DATA_VALUE)),
+                    false));
             chunkData.setIsDataLoaded(true);
         } finally {
             lock.unlock(key);
@@ -891,9 +976,9 @@ public class BlockDataController extends ADataController {
                 migrateUniversalData(blockData.getLocation(), blockData.getSfId(), kvData, invData);
             } else {
                 kvData.forEach(recordSet -> blockData.setCacheInternal(
-                        recordSet.get(FieldKey.DATA_KEY),
-                        DataUtils.blockDataDebase64(recordSet.get(FieldKey.DATA_VALUE)),
-                        false));
+                    recordSet.get(FieldKey.DATA_KEY),
+                    DataUtils.blockDataDebase64(recordSet.get(FieldKey.DATA_VALUE)),
+                    false));
 
                 blockData.setIsDataLoaded(true);
 
@@ -902,14 +987,28 @@ public class BlockDataController extends ADataController {
                 if (menuPreset != null) {
                     var inv = new ItemStack[54];
 
-                    invData.forEach(record ->
-                            inv[record.getInt(FieldKey.INVENTORY_SLOT)] = record.getItemStack(FieldKey.INVENTORY_ITEM));
+                    for (RecordSet record : invData) {
+                        var slot = record.getInt(FieldKey.INVENTORY_SLOT);
+
+                        try {
+                            inv[slot] = record.getItemStack(FieldKey.INVENTORY_ITEM);
+                        } catch (Exception ex) {
+                            inv[slot] = null;
+                            Slimefun.logger()
+                                .log(
+                                    Level.SEVERE,
+                                    "加载目标物品失败, 请检查实际数据 ["
+                                        + LocationUtils.locationToString(blockData.getLocation()) + ":"
+                                        + slot + "]",
+                                    ex);
+                        }
+                    }
 
                     blockData.setBlockMenu(new BlockMenu(menuPreset, blockData.getLocation(), inv));
 
                     var content = blockData.getMenuContents();
                     if (content != null) {
-                        invSnapshots.put(blockData.getKey(), InvStorageUtils.getInvSnapshot(content));
+                        invSnapshots.put(blockData.getKey(), new InvSnapshot(content));
                     }
                 }
             }
@@ -917,9 +1016,23 @@ public class BlockDataController extends ADataController {
             if (sfItem != null && sfItem.isTicking()) {
                 Slimefun.getTickerTask().enableTicker(blockData.getLocation());
             }
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to load block data: " + blockData.getKey(), e);
         } finally {
             lock.unlock(key);
         }
+    }
+
+    public void loadDataAsync(ASlimefunDataContainer container, IAsyncReadCallback<ASlimefunDataContainer> callback) {
+        scheduleReadTask(() -> {
+            if (container instanceof SlimefunBlockData blockData) {
+                loadBlockData(blockData);
+            } else if (container instanceof SlimefunUniversalData uniData) {
+                loadUniversalData(uniData);
+            }
+
+            invokeCallback(callback, container);
+        });
     }
 
     public void loadBlockDataAsync(SlimefunBlockData blockData, IAsyncReadCallback<SlimefunBlockData> callback) {
@@ -930,7 +1043,7 @@ public class BlockDataController extends ADataController {
     }
 
     public void loadBlockDataAsync(
-            List<SlimefunBlockData> blockDataList, IAsyncReadCallback<List<SlimefunBlockData>> callback) {
+        List<SlimefunBlockData> blockDataList, IAsyncReadCallback<List<SlimefunBlockData>> callback) {
         scheduleReadTask(() -> blockDataList.forEach(this::loadBlockData));
         invokeCallback(callback, blockDataList);
     }
@@ -955,10 +1068,10 @@ public class BlockDataController extends ADataController {
             }
 
             getData(key)
-                    .forEach(recordSet -> uniData.setCacheInternal(
-                            recordSet.get(FieldKey.DATA_KEY),
-                            DataUtils.blockDataDebase64(recordSet.get(FieldKey.DATA_VALUE)),
-                            false));
+                .forEach(recordSet -> uniData.setCacheInternal(
+                    recordSet.get(FieldKey.DATA_KEY),
+                    DataUtils.blockDataDebase64(recordSet.get(FieldKey.DATA_VALUE)),
+                    false));
 
             uniData.setIsDataLoaded(true);
 
@@ -977,7 +1090,7 @@ public class BlockDataController extends ADataController {
 
                     if (sfItem != null && sfItem.isTicking() && ubd.getLastPresent() != null) {
                         Slimefun.getTickerTask()
-                                .enableTicker(ubd.getLastPresent().toLocation(), ubd.getUUID());
+                            .enableTicker(ubd.getLastPresent().toLocation(), ubd.getUUID());
                     }
                 }
             }
@@ -993,9 +1106,16 @@ public class BlockDataController extends ADataController {
 
                     var inv = new ItemStack[54];
 
-                    getData(menuKey)
-                            .forEach(recordSet -> inv[recordSet.getInt(FieldKey.INVENTORY_SLOT)] =
-                                    recordSet.getItemStack(FieldKey.INVENTORY_ITEM));
+                    for (RecordSet recordSet : getData(menuKey)) {
+                        var slot = recordSet.getInt(FieldKey.INVENTORY_SLOT);
+                        try {
+                            inv[slot] = recordSet.getItemStack(FieldKey.INVENTORY_ITEM);
+                        } catch (Exception ex) {
+                            inv[slot] = null;
+                            Slimefun.logger()
+                                .log(Level.SEVERE, "加载目标物品失败, 请检查实际数据 [" + uniData.getKey() + ":" + slot + "]", ex);
+                        }
+                    }
 
                     Location location = null;
 
@@ -1010,12 +1130,12 @@ public class BlockDataController extends ADataController {
                     var content = uniData.getMenuContents();
 
                     if (content != null) {
-                        invSnapshots.put(uniData.getKey(), InvStorageUtils.getInvSnapshot(content));
+                        invSnapshots.put(uniData.getKey(), new InvSnapshot(content));
                     }
                 }
             }
         } catch (Exception e) {
-            logger.log(Level.SEVERE, "Failed to load universal data: " + uniData.getKey(), e);
+            throw new RuntimeException("Failed to load universal data: " + uniData.getKey(), e);
         } finally {
             lock.unlock(key);
         }
@@ -1023,7 +1143,7 @@ public class BlockDataController extends ADataController {
 
     @ParametersAreNonnullByDefault
     public void loadUniversalDataAsync(
-            SlimefunUniversalData uniData, IAsyncReadCallback<SlimefunUniversalData> callback) {
+        SlimefunUniversalData uniData, IAsyncReadCallback<SlimefunUniversalData> callback) {
         scheduleReadTask(() -> {
             loadUniversalData(uniData);
             invokeCallback(callback, uniData);
@@ -1034,6 +1154,16 @@ public class BlockDataController extends ADataController {
         checkDestroy();
         loadChunk(chunk, false);
         return getChunkDataCache(chunk, false);
+    }
+
+    public CompletableFuture<SlimefunChunkData> getChunkDataAsync(Chunk chunk) {
+        checkDestroy();
+        SlimefunChunkData cdata = getChunkDataCache(chunk, true);
+        if (cdata.isDataLoaded()) {
+            return CompletableFuture.completedFuture(cdata);
+        }
+        return CompletableFuture.runAsync(() -> loadChunk(chunk, false), readExecutor)
+            .thenApply((v) -> getChunkDataCache(chunk, false));
     }
 
     public void getChunkDataAsync(Chunk chunk, IAsyncReadCallback<SlimefunChunkData> callback) {
@@ -1072,14 +1202,14 @@ public class BlockDataController extends ADataController {
 
     public void saveBlockInventory(SlimefunBlockData blockData) {
         var newInv = blockData.getMenuContents();
-        List<Pair<ItemStack, Integer>> lastSave;
+        InvSnapshot lastSave;
         if (newInv == null) {
             lastSave = invSnapshots.remove(blockData.getKey());
             if (lastSave == null) {
                 return;
             }
         } else {
-            lastSave = invSnapshots.put(blockData.getKey(), InvStorageUtils.getInvSnapshot(newInv));
+            lastSave = invSnapshots.put(blockData.getKey(), new InvSnapshot(newInv));
         }
 
         var changed = InvStorageUtils.getChangedSlots(lastSave, newInv);
@@ -1096,6 +1226,70 @@ public class BlockDataController extends ADataController {
 
     public Set<SlimefunChunkData> getAllLoadedChunkData() {
         return new HashSet<>(loadedChunk.values());
+    }
+
+    public void unloadChunkCache(Chunk chunk) {
+        var cKey = LocationUtils.getChunkKey(chunk);
+        var cache = loadedChunk.get(cKey);
+        if (cache != null) {
+            unloadChunkCache(cache, cKey);
+            loadedChunk.remove(cKey, cache);
+        }
+    }
+
+    public void unloadWorldCache(World world) {
+        getAllLoadedChunkData(world).forEach(chunkData -> {
+            unloadChunkCache(chunkData, chunkData.getKey());
+            loadedChunk.remove(chunkData.getKey(), chunkData);
+        });
+    }
+
+    private void unloadChunkCache(SlimefunChunkData chunkData, String chunkKey) {
+        var blockData = chunkData.getAllBlockData();
+        blockData.forEach(this::prepareBlockCacheUnload);
+        blockData.forEach(block -> {
+            saveBlockInventoryBeforeUnload(block);
+            finishBlockCacheUnload(block);
+        });
+        executeDelayedDataUpdates(new ChunkKey(DataScope.NONE, chunkKey));
+        chunkData.removeAllCacheInternal();
+    }
+
+    private void prepareAllCacheUnload() {
+        loadedChunk.values().forEach(chunkData -> chunkData.getAllBlockData().forEach(this::prepareBlockCacheUnload));
+        loadedUniversalData.values().forEach(this::prepareUniversalCacheUnload);
+    }
+
+    private void prepareBlockCacheUnload(SlimefunBlockData blockData) {
+        blockData.setPendingRemove(true);
+
+        var l = blockData.getLocation();
+        if (blockData.isDataLoaded() && Slimefun.getRegistry().getTickerBlocks().contains(blockData.getSfId())) {
+            Slimefun.getTickerTask().disableTicker(l);
+        }
+    }
+
+    private void saveBlockInventoryBeforeUnload(SlimefunBlockData blockData) {
+        if (!blockData.isDataLoaded()) {
+            return;
+        }
+
+        var menu = blockData.getBlockMenu();
+        if (menu != null && menu.isDirty()) {
+            saveBlockInventory(blockData);
+        }
+    }
+
+    private void finishBlockCacheUnload(SlimefunBlockData blockData) {
+        var l = blockData.getLocation();
+        executeDelayedDataUpdates(new LocationKey(DataScope.NONE, l));
+        Slimefun.getNetworkManager().updateAllNetworks(l);
+        invSnapshots.remove(blockData.getKey());
+    }
+
+    private void prepareUniversalCacheUnload(SlimefunUniversalData universalData) {
+        universalData.setPendingRemove(true);
+        Slimefun.getTickerTask().disableTicker(universalData.getUUID());
     }
 
     public void removeAllDataInChunk(Chunk chunk) {
@@ -1145,7 +1339,7 @@ public class BlockDataController extends ADataController {
         var universalID = universalData.getUUID();
 
         var currentInv = universalData.getMenuContents();
-        List<Pair<ItemStack, Integer>> lastSave;
+        InvSnapshot lastSave;
 
         if (currentInv == null) {
             lastSave = invSnapshots.remove(universalID.toString());
@@ -1153,7 +1347,7 @@ public class BlockDataController extends ADataController {
                 return;
             }
         } else {
-            lastSave = invSnapshots.put(universalID.toString(), InvStorageUtils.getInvSnapshot(currentInv));
+            lastSave = invSnapshots.put(universalID.toString(), new InvSnapshot(currentInv));
         }
 
         var changed = InvStorageUtils.getChangedSlots(lastSave, currentInv);
@@ -1199,9 +1393,9 @@ public class BlockDataController extends ADataController {
 
         if (enableDelayedSaving) {
             scheduleDelayedUpdateTask(
-                    new LinkedKey(scopeKey, reqKey),
-                    () -> scheduleBlockInvUpdate(
-                            scopeKey, reqKey, blockData.getKey(), blockData.getMenuContents(), slot));
+                new LinkedKey(scopeKey, reqKey),
+                () -> scheduleBlockInvUpdate(
+                    scopeKey, reqKey, blockData.getKey(), blockData.getMenuContents(), slot));
         } else {
             scheduleBlockInvUpdate(scopeKey, reqKey, blockData.getKey(), blockData.getMenuContents(), slot);
         }
@@ -1240,15 +1434,15 @@ public class BlockDataController extends ADataController {
 
         if (enableDelayedSaving) {
             scheduleDelayedUpdateTask(
-                    new LinkedKey(scopeKey, reqKey),
-                    () -> scheduleUniversalInvUpdate(scopeKey, reqKey, ubd.getKey(), ubd.getMenuContents(), slot));
+                new LinkedKey(scopeKey, reqKey),
+                () -> scheduleUniversalInvUpdate(scopeKey, reqKey, ubd.getKey(), ubd.getMenuContents(), slot));
         } else {
             scheduleUniversalInvUpdate(scopeKey, reqKey, ubd.getKey(), ubd.getMenuContents(), slot);
         }
     }
 
     private void scheduleUniversalInvUpdate(
-            ScopeKey scopeKey, RecordKey reqKey, String uuid, ItemStack[] inv, int slot) {
+        ScopeKey scopeKey, RecordKey reqKey, String uuid, ItemStack[] inv, int slot) {
         var item = inv != null && slot < inv.length ? inv[slot] : null;
 
         if (item == null) {
@@ -1270,11 +1464,16 @@ public class BlockDataController extends ADataController {
     public void shutdown() {
         saveAllBlockInventories();
         saveAllUniversalInventories();
+        prepareAllCacheUnload();
         if (enableDelayedSaving) {
             looperTask.cancel();
             executeAllDelayedTasks();
         }
         super.shutdown();
+        loadedChunk.clear();
+        loadedUniversalData.clear();
+        invSnapshots.clear();
+        delayedWriteTasks.clear();
     }
 
     void scheduleDelayedBlockDataUpdate(SlimefunBlockData blockData, String key) {
@@ -1284,8 +1483,8 @@ public class BlockDataController extends ADataController {
         reqKey.addCondition(FieldKey.DATA_KEY, key);
         if (enableDelayedSaving) {
             scheduleDelayedUpdateTask(
-                    new LinkedKey(scopeKey, reqKey),
-                    () -> scheduleBlockDataUpdate(scopeKey, reqKey, blockData.getKey(), key, blockData.getData(key)));
+                new LinkedKey(scopeKey, reqKey),
+                () -> scheduleBlockDataUpdate(scopeKey, reqKey, blockData.getKey(), key, blockData.getData(key)));
         } else {
             scheduleBlockDataUpdate(scopeKey, reqKey, blockData.getKey(), key, blockData.getData(key));
         }
@@ -1299,9 +1498,9 @@ public class BlockDataController extends ADataController {
 
         if (enableDelayedSaving) {
             scheduleDelayedUpdateTask(
-                    new LinkedKey(scopeKey, reqKey),
-                    () -> scheduleUniversalDataUpdate(
-                            scopeKey, reqKey, universalData.getKey(), key, universalData.getData(key)));
+                new LinkedKey(scopeKey, reqKey),
+                () -> scheduleUniversalDataUpdate(
+                    scopeKey, reqKey, universalData.getKey(), key, universalData.getData(key)));
         } else {
             scheduleUniversalDataUpdate(scopeKey, reqKey, universalData.getKey(), key, universalData.getData(key));
         }
@@ -1310,9 +1509,24 @@ public class BlockDataController extends ADataController {
     private void removeDelayedDataUpdates(ScopeKey scopeKey) {
         synchronized (delayedWriteTasks) {
             delayedWriteTasks
-                    .entrySet()
-                    .removeIf(each -> scopeKey.equals(each.getKey().getParent()));
+                .entrySet()
+                .removeIf(each -> scopeKey.equals(each.getKey().getParent()));
         }
+    }
+
+    private void executeDelayedDataUpdates(ScopeKey scopeKey) {
+        Set<DelayedTask> tasks = new HashSet<>();
+        synchronized (delayedWriteTasks) {
+            delayedWriteTasks.entrySet().removeIf(entry -> {
+                if (scopeKey.equals(entry.getKey().getParent())) {
+                    tasks.add(entry.getValue());
+                    return true;
+                }
+
+                return false;
+            });
+        }
+        tasks.forEach(DelayedTask::runUnsafely);
     }
 
     private void scheduleBlockDataUpdate(ScopeKey scopeKey, RecordKey reqKey, String lKey, String key, String val) {
@@ -1342,15 +1556,15 @@ public class BlockDataController extends ADataController {
     }
 
     void scheduleDelayedChunkDataUpdate(SlimefunChunkData chunkData, String key) {
-        var scopeKey = new ChunkKey(DataScope.NONE, chunkData.getChunk());
+        var scopeKey = new ChunkKey(DataScope.NONE, chunkData.getKey());
         var reqKey = new RecordKey(DataScope.CHUNK_DATA);
         reqKey.addCondition(FieldKey.CHUNK, chunkData.getKey());
         reqKey.addCondition(FieldKey.DATA_KEY, key);
 
         if (enableDelayedSaving) {
             scheduleDelayedUpdateTask(
-                    new LinkedKey(scopeKey, reqKey),
-                    () -> scheduleChunkDataUpdate(scopeKey, reqKey, chunkData.getKey(), key, chunkData.getData(key)));
+                new LinkedKey(scopeKey, reqKey),
+                () -> scheduleChunkDataUpdate(scopeKey, reqKey, chunkData.getKey(), key, chunkData.getData(key)));
         } else {
             scheduleChunkDataUpdate(scopeKey, reqKey, chunkData.getKey(), key, chunkData.getData(key));
         }
@@ -1384,21 +1598,32 @@ public class BlockDataController extends ADataController {
     }
 
     private void executeAllDelayedTasks() {
+        Set<DelayedTask> tasks;
         synchronized (delayedWriteTasks) {
-            delayedWriteTasks.values().forEach(DelayedTask::runUnsafely);
+            tasks = new HashSet<>(delayedWriteTasks.values());
+            delayedWriteTasks.clear();
         }
+        tasks.forEach(DelayedTask::runUnsafely);
+    }
+
+    public SlimefunChunkData getChunkDataFromCache(Location chunk) {
+        return getChunkDataCache(chunk, false);
+    }
+
+    public SlimefunChunkData getChunkDataFromCache(Chunk chunk) {
+        return getChunkDataCache(chunk, false);
     }
 
     private SlimefunChunkData getChunkDataCache(Chunk chunk, boolean createOnNotExists) {
         return createOnNotExists
-                ? loadedChunk.computeIfAbsent(LocationUtils.getChunkKey(chunk), k -> {
-                    var re = new SlimefunChunkData(chunk);
-                    if (!initLoading && chunkDataLoadMode.readCacheOnly()) {
-                        re.setIsDataLoaded(true);
-                    }
-                    return re;
-                })
-                : loadedChunk.get(LocationUtils.getChunkKey(chunk));
+            ? loadedChunk.computeIfAbsent(LocationUtils.getChunkKey(chunk), k -> {
+            var re = new SlimefunChunkData(chunk);
+            if (chunkDataLoadMode.readCacheOnly()) {
+                re.setIsDataLoaded(true);
+            }
+            return re;
+        })
+            : loadedChunk.get(LocationUtils.getChunkKey(chunk));
     }
 
     // Fixed #935: use cache chunk data to generate chunkKey by location first.
@@ -1438,10 +1663,10 @@ public class BlockDataController extends ADataController {
      * 迁移旧 Slimefun 机器数据至通用数据
      */
     private void migrateUniversalData(
-            @Nonnull Location l,
-            @Nonnull String sfId,
-            @Nonnull List<RecordSet> kvData,
-            @Nonnull List<RecordSet> invData) {
+        @Nonnull Location l,
+        @Nonnull String sfId,
+        @Nonnull List<RecordSet> kvData,
+        @Nonnull List<RecordSet> invData) {
         try {
             if (l == null || sfId == null) {
                 return;
@@ -1450,30 +1675,41 @@ public class BlockDataController extends ADataController {
             var universalData = createUniversalBlock(l, sfId);
 
             Slimefun.runSync(
-                    () -> {
-                        if (Slimefun.getBlockDataService()
-                                .isTileEntity(l.getBlock().getType())) {
-                            Slimefun.getBlockDataService()
-                                    .updateUniversalDataUUID(l.getBlock(), String.valueOf(universalData.getUUID()));
-                        }
-                    },
-                    10L);
+                () -> {
+                    if (Slimefun.getBlockDataService()
+                        .isTileEntity(l.getBlock().getType())) {
+                        Slimefun.getBlockDataService()
+                            .updateUniversalDataUUID(l.getBlock(), String.valueOf(universalData.getUUID()));
+                    }
+                },
+                10L);
 
             kvData.forEach(recordSet -> universalData.setData(
-                    recordSet.get(FieldKey.DATA_KEY), DataUtils.blockDataDebase64(recordSet.get(FieldKey.DATA_VALUE))));
+                recordSet.get(FieldKey.DATA_KEY), DataUtils.blockDataDebase64(recordSet.get(FieldKey.DATA_VALUE))));
 
             var preset = UniversalMenuPreset.getPreset(sfId);
             if (preset != null) {
                 final var inv = new ItemStack[54];
 
-                invData.forEach(record ->
-                        inv[record.getInt(FieldKey.INVENTORY_SLOT)] = record.getItemStack(FieldKey.INVENTORY_ITEM));
+                for (RecordSet record : invData) {
+                    var slot = record.getInt(FieldKey.INVENTORY_SLOT);
+                    try {
+                        inv[slot] = record.getItemStack(FieldKey.INVENTORY_ITEM);
+                    } catch (Exception ex) {
+                        inv[slot] = null;
+                        Slimefun.logger()
+                            .log(
+                                Level.SEVERE,
+                                "加载目标物品失败, 请检查实际数据 [" + universalData.getKey() + ":" + slot + "]",
+                                ex);
+                    }
+                }
 
                 universalData.setMenu(new UniversalMenu(preset, universalData.getUUID(), l, inv));
 
                 var content = universalData.getMenuContents();
                 if (content != null) {
-                    invSnapshots.put(universalData.getKey(), InvStorageUtils.getInvSnapshot(content));
+                    invSnapshots.put(universalData.getKey(), new InvSnapshot(content));
                 }
             }
 
@@ -1481,7 +1717,7 @@ public class BlockDataController extends ADataController {
 
             if (Slimefun.getRegistry().getTickerBlocks().contains(universalData.getSfId())) {
                 Slimefun.getTickerTask()
-                        .enableTicker(universalData.getLastPresent().toLocation(), universalData.getUUID());
+                    .enableTicker(universalData.getLastPresent().toLocation(), universalData.getUUID());
             }
         } catch (Exception e) {
             Slimefun.logger().log(Level.WARNING, "迁移机器人数据时出现错误", e);

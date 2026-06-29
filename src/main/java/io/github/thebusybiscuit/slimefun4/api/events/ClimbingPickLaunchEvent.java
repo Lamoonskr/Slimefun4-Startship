@@ -33,7 +33,7 @@ public class ClimbingPickLaunchEvent extends PlayerEvent implements Cancellable 
 
     @ParametersAreNonnullByDefault
     public ClimbingPickLaunchEvent(
-            Player player, Vector velocity, ClimbingPick pick, ItemStack itemStack, Block block) {
+        Player player, Vector velocity, ClimbingPick pick, ItemStack itemStack, Block block) {
         super(player);
 
         this.velocity = velocity;

@@ -149,11 +149,11 @@ public class SlimefunItem implements Placeable {
      */
     @ParametersAreNonnullByDefault
     public SlimefunItem(
-            ItemGroup itemGroup,
-            SlimefunItemStack item,
-            RecipeType recipeType,
-            ItemStack[] recipe,
-            @Nullable ItemStack recipeOutput) {
+        ItemGroup itemGroup,
+        SlimefunItemStack item,
+        RecipeType recipeType,
+        ItemStack[] recipe,
+        @Nullable ItemStack recipeOutput) {
         Validate.notNull(itemGroup, "'itemGroup' is not allowed to be null!");
         Validate.notNull(item, "'item' is not allowed to be null!");
         Validate.notNull(recipeType, "'recipeType' is not allowed to be null!");
@@ -375,8 +375,8 @@ public class SlimefunItem implements Placeable {
     public boolean isDisabledIn(@Nonnull World world) {
         if (state == ItemState.UNREGISTERED) {
             error(
-                    "isDisabled(World) cannot be called before registering the item",
-                    new UnregisteredItemException(this));
+                "isDisabled(World) cannot be called before registering the item",
+                new UnregisteredItemException(this));
             return false;
         }
 
@@ -502,6 +502,10 @@ public class SlimefunItem implements Placeable {
         }
     }
 
+    /**
+     * Enables this SlimefunItem.
+     * This method is called when the item is enabled after being disabled.
+     */
     public void enable() {
         if (state != ItemState.DISABLED) {
             return;
@@ -551,11 +555,11 @@ public class SlimefunItem implements Placeable {
         if (itemStackTemplate.getAmount() != 1) {
             // @formatter:off
             warn("This item has an illegal stack size: "
-                    + itemStackTemplate.getAmount()
-                    + ". An Item size of 1 is recommended. Please inform the author(s) of "
-                    + addon.getName()
-                    + " to fix this. Crafting Results with amounts of higher should be handled"
-                    + " via the recipeOutput parameter!");
+                + itemStackTemplate.getAmount()
+                + ". An Item size of 1 is recommended. Please inform the author(s) of "
+                + addon.getName()
+                + " to fix this. Crafting Results with amounts of higher should be handled"
+                + " via the recipeOutput parameter!");
             // @formatter:on
         }
 
@@ -662,16 +666,16 @@ public class SlimefunItem implements Placeable {
             // Check if this Class is deprecated
             if (c.isAnnotationPresent(Deprecated.class)) {
                 warn("The inherited Class \""
-                        + c.getName()
-                        + "\" has been deprecated. Check the documentation for more details!");
+                    + c.getName()
+                    + "\" has been deprecated. Check the documentation for more details!");
             }
 
             for (Class<?> parent : c.getInterfaces()) {
                 // Check if this Interface is deprecated
                 if (parent.isAnnotationPresent(Deprecated.class)) {
                     warn("The implemented Interface \""
-                            + parent.getName()
-                            + "\" has been deprecated. Check the documentation for more details!");
+                        + parent.getName()
+                        + "\" has been deprecated. Check the documentation for more details!");
                 }
             }
 
@@ -835,7 +839,7 @@ public class SlimefunItem implements Placeable {
         // Make sure they are added before the item was registered.
         if (state != ItemState.UNREGISTERED) {
             throw new UnsupportedOperationException(
-                    "You cannot add an ItemHandler after the SlimefunItem was registered.");
+                "You cannot add an ItemHandler after the SlimefunItem was registered.");
         }
 
         for (ItemHandler handler : handlers) {
@@ -863,12 +867,12 @@ public class SlimefunItem implements Placeable {
 
         if (state != ItemState.UNREGISTERED) {
             throw new UnsupportedOperationException(
-                    "You cannot add an ItemSetting after the SlimefunItem was registered.");
+                "You cannot add an ItemSetting after the SlimefunItem was registered.");
         }
 
         if (this instanceof NotConfigurable) {
             throw new UnsupportedOperationException(
-                    "This Item has been marked as NotConfigurable and cannot accept Item Settings!");
+                "This Item has been marked as NotConfigurable and cannot accept Item Settings!");
         }
 
         for (ItemSetting<?> setting : settings) {
@@ -877,7 +881,7 @@ public class SlimefunItem implements Placeable {
                 for (ItemSetting<?> existingSetting : itemSettings) {
                     if (existingSetting.getKey().equals(setting.getKey())) {
                         throw new IllegalArgumentException(
-                                "This Item has already an ItemSetting with this key: " + setting.getKey());
+                            "This Item has already an ItemSetting with this key: " + setting.getKey());
                     }
                 }
 
@@ -962,8 +966,8 @@ public class SlimefunItem implements Placeable {
     public final @Nonnull String getItemName() {
         if (itemStackTemplate instanceof SlimefunItemStack) {
             Optional<String> name = ((SlimefunItemStack) itemStackTemplate)
-                    .getItemMetaSnapshot()
-                    .getDisplayName();
+                .getItemMetaSnapshot()
+                .getDisplayName();
 
             if (name.isPresent()) {
                 return name.get();
@@ -1027,13 +1031,13 @@ public class SlimefunItem implements Placeable {
             return getClass().getSimpleName() + " - '" + id + "'";
         } else {
             return getClass().getSimpleName()
-                    + " - '"
-                    + id
-                    + "' ("
-                    + addon.getName()
-                    + " v"
-                    + addon.getPluginVersion()
-                    + ')';
+                + " - '"
+                + id
+                + "' ("
+                + addon.getName()
+                + " v"
+                + addon.getPluginVersion()
+                + ')';
         }
     }
 
@@ -1157,11 +1161,11 @@ public class SlimefunItem implements Placeable {
             // The Item has been disabled in the config
             if (sendMessage) {
                 Slimefun.getLocalization()
-                        .sendMessage(
-                                p,
-                                "messages.disabled-item",
-                                true,
-                                msg -> msg.replace("%item_name%", ChatColor.stripColor(getItemName())));
+                    .sendMessage(
+                        p,
+                        "messages.disabled-item",
+                        true,
+                        msg -> msg.replace("%item_name%", ChatColor.stripColor(getItemName())));
             }
 
             return false;
@@ -1169,11 +1173,11 @@ public class SlimefunItem implements Placeable {
             // The Item was disabled in the current World
             if (sendMessage) {
                 Slimefun.getLocalization()
-                        .sendMessage(
-                                p,
-                                "messages.disabled-in-world",
-                                true,
-                                msg -> msg.replace("%item_name%", ChatColor.stripColor(getItemName())));
+                    .sendMessage(
+                        p,
+                        "messages.disabled-in-world",
+                        true,
+                        msg -> msg.replace("%item_name%", ChatColor.stripColor(getItemName())));
             }
 
             return false;
@@ -1202,7 +1206,7 @@ public class SlimefunItem implements Placeable {
                  */
                 if (sendMessage && !(this instanceof VanillaItem)) {
                     Slimefun.getLocalization()
-                            .sendMessage(p, "messages.not-researched", true, s -> s.replace("%item%", getItemName()));
+                        .sendMessage(p, "messages.not-researched", true, s -> s.replace("%item%", getItemName()));
                 }
 
                 return false;
